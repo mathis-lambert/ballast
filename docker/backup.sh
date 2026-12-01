@@ -2,6 +2,7 @@
 # Periodic backups: PostgreSQL dump (custom format) + stored files (PDFs, receipts, logo).
 # Daily snapshots are kept BACKUP_KEEP_DAYS days; the first snapshot of each month is also
 # copied to monthly/ and never deleted, to cover the 10-year retention of invoices.
+# PGHOST (default "db", the compose service) points it at another PostgreSQL server.
 set -eu
 
 INTERVAL="${BACKUP_INTERVAL_SECONDS:-86400}"
@@ -15,7 +16,7 @@ backup_once() {
   ts="$(date -u +%Y%m%dT%H%M%SZ)"
   dir="$DAILY/$ts"
   mkdir -p "$dir"
-  pg_dump --host=db --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom --no-owner --file="$dir/database.dump"
+  pg_dump --host="${PGHOST:-db}" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom --no-owner --file="$dir/database.dump"
   tar -C /data -czf "$dir/files.tar.gz" .
   (cd "$dir" && sha256sum database.dump files.tar.gz > SHA256SUMS)
   month="$(date -u +%Y-%m)"

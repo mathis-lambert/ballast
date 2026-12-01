@@ -82,7 +82,7 @@ Set in `.env` (see [.env.example](.env.example)). Compose builds `DATABASE_URL` 
 | `AI_API_KEY` | unset | Key for an OpenAI-compatible API. Tally is disabled without it |
 | `AI_MODEL` | `anthropic/claude-sonnet-5.5` | Model used by Tally |
 | `AI_BASE_URL` | `https://openrouter.ai/api/v1` | OpenAI-compatible endpoint |
-| `BALLAST_IMAGE` | `ballast:local` | Image to run instead of building locally |
+| `BALLAST_IMAGE` | `ballast:local` | Image to run instead of building locally, e.g. `ghcr.io/mathis-lambert/ballast:0.1.0` |
 | `BALLAST_PORT` | `3000` | Port published on `127.0.0.1` |
 | `CHROMIUM_PATH` | auto-detected | Chromium or Chrome binary for PDFs |
 | `BACKUP_DIR` | `./backups` | Where the backup service writes |

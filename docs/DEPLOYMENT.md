@@ -23,6 +23,8 @@ docker compose ps                   # app becomes healthy once migrations ran
 
 Migrations run automatically at startup. The app listens on `127.0.0.1:3000` only.
 
+Each GitHub release publishes a multi-arch image (linux/amd64, linux/arm64): `ghcr.io/mathis-lambert/ballast:<version>`, plus `latest`. Set `BALLAST_IMAGE` to one to skip the local build.
+
 ## 3. Reverse proxy (HTTPS)
 
 Any proxy works. With Traefik on an external `proxy` network, add to the `app` service (and remove its `ports`):
