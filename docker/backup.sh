@@ -30,6 +30,12 @@ if [ "${1:-}" = "once" ]; then
   backup_once
   exit 0
 fi
+# A restart doesn't take an extra snapshot: wait until the newest one is INTERVAL old.
+newest="$(ls -1d "$DAILY"/20*T*Z 2>/dev/null | tail -1)"
+if [ -n "$newest" ]; then
+  age=$(( $(date +%s) - $(stat -c %Y "$newest") ))
+  [ "$age" -lt "$INTERVAL" ] && sleep $(( INTERVAL - age ))
+fi
 while true; do
   backup_once || echo "[backup] FAILED at $(date -u)" >&2
   sleep "$INTERVAL"
