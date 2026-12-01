@@ -141,7 +141,3 @@ Ballast helps you produce invoices and prepare declarations; it does not replace
 ## License
 
 [GNU Affero General Public License v3.0 only](LICENSE). If you run a modified version as a network service, you must offer its source to its users.
-
-## Suggested GitHub topics
-
-`invoicing`, `self-hosted`, `nextjs`, `postgresql`, `drizzle-orm`, `france`, `urssaf`, `micro-entreprise`, `vat`, `mcp`, `freelance`, `agpl`
