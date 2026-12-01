@@ -41,6 +41,13 @@ export function toolLabel(t: Translate, name: string, done: boolean): string {
     check_vat_number: [t("assistant-tool-check-vat-number"), t("assistant-tool-check-vat-number-done")],
     record_payment: [t("assistant-tool-record-payment"), t("assistant-tool-record-payment-done")],
     issue_invoice: [t("assistant-tool-issue-invoice"), t("assistant-tool-issue-invoice-done")],
+    get_business_profile: [t("assistant-tool-get-business-profile"), t("assistant-tool-get-business-profile-done")],
+    get_settings: [t("assistant-tool-get-settings"), t("assistant-tool-get-settings-done")],
+    update_business_profile: [t("assistant-tool-update-business-profile"), t("assistant-tool-update-business-profile-done")],
+    update_settings: [t("assistant-tool-update-settings"), t("assistant-tool-update-settings-done")],
+    file_urssaf_declaration: [t("assistant-tool-file-urssaf-declaration"), t("assistant-tool-file-urssaf-declaration-done")],
+    get_urssaf_filing_options: [t("assistant-tool-get-urssaf-filing-options"), t("assistant-tool-get-urssaf-filing-options-done")],
+    record_existing_invoice: [t("assistant-tool-record-existing-invoice"), t("assistant-tool-record-existing-invoice-done")],
     show: [t("assistant-tool-show"), t("assistant-tool-show-done")],
   };
   const label = labels[name];

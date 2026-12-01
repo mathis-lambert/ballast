@@ -590,12 +590,13 @@ export async function createCreditNoteDraft(db: Db, actor: Actor, invoiceId: str
   );
 }
 
-export async function setSent(db: Db, actor: Actor, id: string, sent: boolean): Promise<void> {
+/** Marks an issued invoice as sent (now, or on `on` for one sent before it was recorded here) or not sent. */
+export async function setSent(db: Db, actor: Actor, id: string, sent: boolean, on?: string): Promise<void> {
   const inv = await getInvoice(db, id);
   if (inv.state !== "issued") throw new UserError("errors-send-before-issue");
   await db
     .update(invoices)
-    .set({ sentAt: sent ? new Date() : null })
+    .set({ sentAt: sent ? (on ? new Date(`${on}T12:00:00Z`) : new Date()) : null })
     .where(eq(invoices.id, id));
   await audit(db, actor, sent ? "mark_sent" : "unmark_sent", inv.kind, id);
 }

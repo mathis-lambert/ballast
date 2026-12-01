@@ -20,14 +20,18 @@ Defined once in `src/server/agent/tools.ts` and shared by MCP and the assistant.
 | `list_clients`, `get_client` | read | read |
 | `list_invoices`, `get_invoice` | read | read |
 | `get_revenue`, `get_receipts_ledger` | read | read |
-| `get_urssaf_declaration`, `get_des` | read | read |
+| `get_urssaf_declaration`, `get_urssaf_filing_options`, `get_des` | read | read |
+| `get_business_profile`, `get_settings` | read | read |
 | `prepare_monthly_invoice` — draft from client defaults + hours per work order | write | write |
 | `create_invoice_draft`, `update_invoice_draft`, `delete_invoice_draft` | write | write |
 | `create_credit_note` (draft) | write | write |
 | `create_client`, `update_client` | write | write |
 | `mark_invoice_sent`, `check_vat_number` | write | write |
 | `record_payment` | write | **sensitive** |
+| `update_business_profile`, `update_settings` — what future invoices print | write | **sensitive** |
+| `file_urssaf_declaration` — records what was declared, and the receipts it covered | write | **sensitive** |
 | `issue_invoice` — assigns the legal number, irreversible | issue | **sensitive** |
+| `record_existing_invoice` — an invoice issued with another tool, under its number | issue | **sensitive** |
 
 - **Scope** is what a token or OAuth grant needs. Tools outside the granted scopes aren't even listed to the client.
 - **Sensitive** tools are flagged to MCP clients (`destructiveHint`, description) so they ask you first. In the in-app assistant they always stop at an approval card; approvals are HMAC-signed by the server, so a tampered client can't approve on your behalf.

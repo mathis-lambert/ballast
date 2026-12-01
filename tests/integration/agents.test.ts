@@ -143,7 +143,18 @@ describe.skipIf(!TEST_URL)("agents: OAuth and MCP (PostgreSQL)", () => {
   it("asks for approval in the assistant before changing existing data", async () => {
     const { APPROVAL_REQUIRED } = await import("@/server/agent/assistant");
     expect(Object.keys(APPROVAL_REQUIRED).sort()).toEqual(
-      ["delete_invoice_draft", "issue_invoice", "mark_invoice_sent", "record_payment", "update_client", "update_invoice_draft"].sort(),
+      [
+        "delete_invoice_draft",
+        "file_urssaf_declaration",
+        "issue_invoice",
+        "mark_invoice_sent",
+        "record_existing_invoice",
+        "record_payment",
+        "update_business_profile",
+        "update_client",
+        "update_invoice_draft",
+        "update_settings",
+      ].sort(),
     );
   });
 

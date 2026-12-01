@@ -25,15 +25,17 @@ import {
   getInvoiceDetail,
   issueDocument,
   listInvoices,
+  recordImportedInvoice,
   setSent,
   updateDraft,
 } from "../services/invoicing/invoices";
 import { recordPayment } from "../services/invoicing/payments";
-import { ledger, monthlyFigures, upcomingDeadlines, urssafSummary } from "../services/compliance/revenue";
-import { getBusinessProfile, getPreferences } from "../services/workspace/settings";
+import { fileUrssafDeclaration, ledger, monthlyFigures, upcomingDeadlines, urssafFilingCandidates, urssafSummary } from "../services/compliance/revenue";
+import { getBusinessProfile, getPreferences, listSeries, saveBusinessProfile, savePreferences, updateBusinessProfile } from "../services/workspace/settings";
 import { archivedPdf } from "../services/invoicing/documents";
 import { checkVatNumber } from "../services/clients/vies";
-import { clientInput, draftInput, paymentInput } from "../validation";
+import { businessInput, clientInput, draftInput, isoDate, paymentInput, urssafFilingInput } from "../validation";
+import { TAX_REGIMES } from "@/core/tax/regimes";
 
 export type Risk = "read" | "write" | "sensitive";
 
@@ -60,6 +62,32 @@ function tool<S extends z.ZodObject>(definition: AgentTool<S>): AgentTool<S> {
 
 const uuid = z.uuid();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
+const urssafPeriod = z.string().regex(/^\d{4}-(0[1-9]|1[0-2]|Q[1-4])$/, "Use YYYY-MM or YYYY-Qn");
+
+/** The settings an agent may change: every preference shown in Settings except numbering. */
+const settingsInput = z
+  .object({
+    timezone: z.string().min(1).max(64),
+    defaultLanguage: z.enum(["en", "fr"]),
+    defaultPaymentTermsDays: z.number().int().min(0).max(365),
+    contributionRates: z.array(z.object({ id: z.string().min(1).max(40), label: z.string().min(1).max(200), rate: z.string().regex(/^\d+(\.\d{1,3})?$/), enabled: z.boolean() })),
+    urssafFrequency: z.enum(["monthly", "quarterly"]),
+    desSaturdayIsWorkingDay: z.boolean(),
+    legalMentions: z.array(
+      z.object({
+        id: z.string().min(1).max(60),
+        label: z.string().min(1).max(200),
+        enabled: z.boolean(),
+        regimes: z.array(z.enum(TAX_REGIMES)),
+        b2bOnly: z.boolean(),
+        placement: z.enum(["vat", "footer", "terms"]),
+        text: z.object({ en: z.string().max(2000), fr: z.string().max(2000) }),
+      }),
+    ),
+    emailSubjectTemplate: z.string().max(300),
+    emailBodyTemplate: z.string().max(5000),
+  })
+  .partial();
 
 function invoiceLink(ctx: ToolContext, id: string) {
   return `${ctx.baseUrl}/invoices/${id}`;
@@ -146,6 +174,32 @@ export const TOOLS = [
           items: thresholds.readings.map((r) => ({ id: r.id, label: r.label, limit: r.limit, value: r.value, state: r.state, message: r.message })),
         },
       };
+    },
+  }),
+  tool({
+    name: "get_business_profile",
+    title: "Business profile",
+    description: "The seller identity printed on every invoice: legal name and status, address, SIREN/SIRET, VAT number and franchise, tax status, contact details, bank details, invoice colour.",
+    scope: "read",
+    risk: "read",
+    input: z.object({}),
+    async run(ctx) {
+      const profile = await getBusinessProfile(ctx.db);
+      if (!profile) return { profile: null, hint: "No profile yet: create it with update_business_profile (every required field at once)." };
+      const { logoFileId, ...rest } = profile;
+      return { profile: { ...rest, hasLogo: Boolean(logoFileId) } };
+    },
+  }),
+  tool({
+    name: "get_settings",
+    title: "Settings",
+    description: "Time zone, default language and payment terms, URSSAF contribution rates and frequency, DES working days, legal mentions, email templates, and the numbering series.",
+    scope: "read",
+    risk: "read",
+    input: z.object({}),
+    async run(ctx) {
+      const [settings, series] = await Promise.all([getPreferences(ctx.db), listSeries(ctx.db)]);
+      return { settings, series };
     },
   }),
   tool({
@@ -402,13 +456,13 @@ export const TOOLS = [
   tool({
     name: "mark_invoice_sent",
     title: "Mark as sent",
-    description: "Records that an issued invoice was sent to the client (or undoes it). Sends nothing itself.",
+    description: "Records that an issued invoice was sent to the client (or undoes it), today or on `sentOn`. Sends nothing itself.",
     scope: "write",
     risk: "write",
-    input: z.object({ invoiceId: uuid, sent: z.boolean().default(true) }),
-    async run(ctx, { invoiceId, sent }) {
-      await setSent(ctx.db, ctx.actor, invoiceId, sent);
-      return { invoiceId, sent };
+    input: z.object({ invoiceId: uuid, sent: z.boolean().default(true), sentOn: isoDate.optional() }),
+    async run(ctx, { invoiceId, sent, sentOn }) {
+      await setSent(ctx.db, ctx.actor, invoiceId, sent, sentOn);
+      return { invoiceId, sent, sentOn: sent ? (sentOn ?? null) : null };
     },
   }),
   tool({
@@ -438,6 +492,61 @@ export const TOOLS = [
     },
   }),
 
+  tool({
+    name: "update_business_profile",
+    title: "Update the business profile",
+    description:
+      "Changes the seller identity printed on invoices issued from now on (issued invoices keep theirs). Pass only the fields to change; the first time, pass every required field (legalName, legalStatus, address, postalCode, city, country, vatFranchise, bank details, accentColor, showWorkOrders). Confirm the values with the user first.",
+    scope: "write",
+    risk: "sensitive",
+    input: z.object({ profile: businessInput.partial() }),
+    async run(ctx, { profile }) {
+      if (await getBusinessProfile(ctx.db)) await updateBusinessProfile(ctx.db, ctx.actor, profile);
+      else await saveBusinessProfile(ctx.db, ctx.actor, businessInput.parse(profile));
+      return { updated: Object.keys(profile) };
+    },
+  }),
+  tool({
+    name: "update_settings",
+    title: "Update settings",
+    description:
+      "Changes preferences (time zone, defaults, URSSAF rates and frequency, legal mentions, email templates). Pass only what changes; lists (rates, mentions) replace the whole list, so start from get_settings. Confirm with the user first.",
+    scope: "write",
+    risk: "sensitive",
+    input: z.object({ settings: settingsInput }),
+    async run(ctx, { settings }) {
+      await savePreferences(ctx.db, ctx.actor, settings);
+      return { updated: Object.keys(settings) };
+    },
+  }),
+  tool({
+    name: "file_urssaf_declaration",
+    title: "Record a URSSAF declaration",
+    description:
+      "Records that a URSSAF period was declared on autoentrepreneur.urssaf.fr: the receipts it included (payment ids from get_receipts_ledger: the period's own, or ones received early in the next period and declared with it), the revenue declared in whole euros and the contributions the URSSAF site computed. Those receipts then no longer count in their own period. Confirm with the user first.",
+    scope: "write",
+    risk: "sensitive",
+    input: z.object({ period: urssafPeriod, filing: urssafFilingInput }),
+    async run(ctx, { period, filing }) {
+      await fileUrssafDeclaration(ctx.db, period, urssafFilingInput.parse(filing));
+      const s = await urssafSummary(ctx.db, period);
+      return { period, filedAt: s.declared?.filedAt, revenueDeclared: s.revenueRounded, receipts: s.entries.map((e) => e.paymentId) };
+    },
+  }),
+  tool({
+    name: "get_urssaf_filing_options",
+    title: "Receipts a URSSAF declaration can include",
+    description: "Receipts not yet declared that a declaration of the period can include: its own, and those received early in the next period.",
+    scope: "read",
+    risk: "read",
+    input: z.object({ period: urssafPeriod }),
+    async run(ctx, { period }) {
+      const { own, next } = await urssafFilingCandidates(ctx.db, period);
+      const row = (e: (typeof own)[number]) => ({ paymentId: e.paymentId, receivedOn: e.receivedOn, invoice: e.invoiceNumber, client: e.clientName, amountEur: e.amountEur });
+      return { own: own.map(row), next: next.map(row) };
+    },
+  }),
+
   /* ----------------------------------------------------------------- issue */
   tool({
     name: "issue_invoice",
@@ -459,6 +568,19 @@ export const TOOLS = [
         pdf: `${ctx.baseUrl}/invoices/${issued.id}/pdf`,
         archived: Boolean(pdf),
       };
+    },
+  }),
+  tool({
+    name: "record_existing_invoice",
+    title: "Record an invoice issued elsewhere",
+    description:
+      "Records an invoice already issued with another tool, under its own number, so revenue, the DES and numbering stay complete (the series continues after it). It is frozen like any issued invoice. Use only for real past invoices; confirm the number and amounts with the user first.",
+    scope: "issue",
+    risk: "sensitive",
+    input: z.object({ number: z.string().trim().min(1).max(60), invoice: draftInput }),
+    async run(ctx, input) {
+      const invoice = await recordImportedInvoice(ctx.db, ctx.actor, { ...draftInput.parse(input.invoice), number: input.number, originalPdfFileId: null });
+      return { id: invoice.id, number: invoice.number, total: invoice.total, currency: invoice.currency, url: invoiceLink(ctx, invoice.id) };
     },
   }),
 ] as const satisfies readonly AgentTool[];
