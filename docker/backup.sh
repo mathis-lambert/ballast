@@ -1,0 +1,35 @@
+#!/bin/sh
+# Periodic backups: PostgreSQL dump (custom format) + stored files (PDFs, receipts, logo).
+# Daily snapshots are kept BACKUP_KEEP_DAYS days; the first snapshot of each month is also
+# copied to monthly/ and never deleted, to cover the 10-year retention of invoices.
+set -eu
+
+INTERVAL="${BACKUP_INTERVAL_SECONDS:-86400}"
+KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
+DAILY=/backups/daily
+MONTHLY=/backups/monthly
+
+mkdir -p "$DAILY" "$MONTHLY"
+
+backup_once() {
+  ts="$(date -u +%Y%m%dT%H%M%SZ)"
+  dir="$DAILY/$ts"
+  mkdir -p "$dir"
+  pg_dump --host=db --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom --no-owner --file="$dir/database.dump"
+  tar -C /data -czf "$dir/files.tar.gz" .
+  (cd "$dir" && sha256sum database.dump files.tar.gz > SHA256SUMS)
+  month="$(date -u +%Y-%m)"
+  if [ ! -d "$MONTHLY/$month" ]; then cp -r "$dir" "$MONTHLY/$month"; fi
+  # Prune old daily snapshots only (names are timestamps under /backups/daily).
+  find "$DAILY" -mindepth 1 -maxdepth 1 -type d -name '20*T*Z' -mtime +"$KEEP_DAYS" -exec rm -r -- {} +
+  echo "[backup] $ts ok"
+}
+
+if [ "${1:-}" = "once" ]; then
+  backup_once
+  exit 0
+fi
+while true; do
+  backup_once || echo "[backup] FAILED at $(date -u)" >&2
+  sleep "$INTERVAL"
+done

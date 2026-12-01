@@ -1,0 +1,14 @@
+.git
+.next
+.next-verify
+node_modules
+data
+data-verify
+backups
+.env
+.env.*
+!.env.example
+seed/*.local.json
+coverage
+*.log
+.next-build

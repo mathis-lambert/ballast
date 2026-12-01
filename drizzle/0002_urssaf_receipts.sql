@@ -1,0 +1,3 @@
+ALTER TABLE "payments" ADD COLUMN "urssaf_period" text;--> statement-breakpoint
+ALTER TABLE "payments" ADD CONSTRAINT "payments_urssaf_period_urssaf_declarations_period_fk" FOREIGN KEY ("urssaf_period") REFERENCES "public"."urssaf_declarations"("period") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "payments_urssaf_period_idx" ON "payments" USING btree ("urssaf_period");
