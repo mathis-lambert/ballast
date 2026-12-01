@@ -26,4 +26,3 @@ npm-debug.log*
 /test-results
 /.next-verify/
 /data-verify/
-/.next-build/
