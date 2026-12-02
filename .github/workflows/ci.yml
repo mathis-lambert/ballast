@@ -45,16 +45,26 @@ jobs:
           SKIP_MIGRATIONS: "true"
           NEXT_TELEMETRY_DISABLED: "1"
 
-  # The image still builds (published images come from release.yml).
+  # The image builds on both platforms. On main this also fills the build cache that releases
+  # read: a release runs on its tag, and GitHub only lets it read caches from that tag or main.
+  # Unchanged layers (Chromium, ~270 MB) then keep their digest, so the server pulls only the app.
   image:
     needs: check
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
           context: .
+          platforms: ${{ matrix.platform }}
           push: false
-          cache-from: type=gha,scope=ci
-          cache-to: type=gha,scope=ci,mode=max
+          cache-from: type=gha,scope=${{ matrix.platform }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,scope={0},mode=max', matrix.platform) || '' }}

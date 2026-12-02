@@ -57,8 +57,8 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          # Filled by CI on main (a tag's own cache would never be read again).
           cache-from: type=gha,scope=${{ matrix.platform }}
-          cache-to: type=gha,scope=${{ matrix.platform }},mode=max
       - name: Keep the digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
