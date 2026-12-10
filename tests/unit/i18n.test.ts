@@ -71,6 +71,10 @@ describe("translations", () => {
       for (const m of text.matchAll(/\bt\(\s*"([a-z][\w-]*(?:\.[\w-]+)?)"/g)) {
         if (!known.has(m[1]!)) missing.push(`${relative(SRC, file)}: ${m[1]}`);
       }
+      // Error ids travel without t() (UserError, zod messages) and are said at the boundary.
+      for (const m of text.matchAll(/"(errors-[a-z0-9-]+)"/g)) {
+        if (!known.has(m[1]!)) missing.push(`${relative(SRC, file)}: ${m[1]}`);
+      }
     }
     expect(missing).toEqual([]);
   });

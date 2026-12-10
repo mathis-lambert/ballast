@@ -205,6 +205,11 @@ section.block > .label { padding-bottom: 2.2mm; border-bottom: 0.6pt solid var(-
 .notes p { color: #333; }
 footer.legal { margin-top: 8mm; padding-top: 3mm; border-top: 0.6pt solid var(--rule); color: var(--muted); font-size: 7pt; line-height: 1.55; break-inside: avoid; }
 footer.legal p + p { margin-top: 0.8mm; }
+section.annex { break-before: page; padding-top: 2mm; }
+section.annex h2 { font-size: 13pt; font-weight: 600; letter-spacing: -0.01em; }
+section.annex .for { margin-top: 1.2mm; color: var(--muted); }
+section.annex table.items td { padding: 1.8mm 0; }
+section.annex tfoot td { padding-top: 2.8mm; font-weight: 600; border-bottom: none; }
 </style>
 </head>
 <body>
@@ -323,6 +328,21 @@ ${
   ${footerMentions.map((m) => `<p>${esc(m.text)}</p>`).join("")}
   ${doc.seller.extraLegal ? `<p>${nl2br(doc.seller.extraLegal)}</p>` : ""}
 </footer>
+${
+  doc.timesheet && doc.timesheet.rows.length
+    ? `<section class="annex">
+  <h2>${esc(t.timesheet)}</h2>
+  <p class="for">${esc(t.timesheetFor)} ${esc(title.toLowerCase())} ${esc(doc.number ?? "")}${period ? ` · ${esc(period)}` : ""}</p>
+  <table class="items">
+    <thead><tr><th>${esc(t.date)}</th><th>${esc(t.project)}</th><th>${esc(t.work)}</th><th class="num">${esc(t.hours)}</th></tr></thead>
+    <tbody>${doc.timesheet.rows
+      .map((r) => `<tr><td class="tnum">${esc(date(r.date))}</td><td>${esc(r.project)}</td><td>${esc(r.title)}</td><td class="num">${esc(formatQuantity(r.hours, 2, numLocale))}</td></tr>`)
+      .join("")}</tbody>
+    <tfoot><tr><td colspan="3">${esc(t.total)}</td><td class="num">${esc(formatQuantity(doc.timesheet.totalHours, 2, numLocale))}</td></tr></tfoot>
+  </table>
+</section>`
+    : ""
+}
 </div>
 </body>
 </html>`;

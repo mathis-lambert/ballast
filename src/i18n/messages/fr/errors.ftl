@@ -84,3 +84,23 @@ errors-bic = BIC invalide
 errors-color = Utilisez une couleur hexadécimale comme #111111
 errors-template = { $detail }
 errors-urssaf-receipt-unavailable = Un encaissement ne peut pas être inclus dans cette déclaration : il est hors de cette période et de la suivante, ou il est déjà déclaré.
+
+# Suivi du temps
+errors-project-not-found = Projet introuvable
+errors-project-currency-needs-rate = Indiquez le taux qui va avec cette devise.
+errors-project-client-fixed = Un projet reste rattaché à son client. Créez un nouveau projet pour un autre client.
+errors-project-archived = Ce projet est archivé. Restaurez-le pour y suivre du temps.
+errors-contract-project-client = Ce projet appartient à un autre client.
+errors-contract-starts-before = Les conditions actuelles commencent le { $date } : les nouvelles doivent commencer après.
+errors-contract-not-found = Contrat introuvable
+errors-contract-end-before-start = Un contrat ne peut pas se terminer avant de commencer.
+errors-time-order = La fin doit être après le début.
+errors-time-entry-not-found = Session introuvable
+errors-time-version-conflict = Cette session a été modifiée ailleurs (version { $version }). Rechargez-la et réessayez.
+errors-timer-not-running = Aucun minuteur n’est en cours.
+errors-timer-switch-before-start = La nouvelle session doit commencer après celle en cours.
+errors-time-nothing-to-invoice = Aucune session facturable et non facturée sur cette période.
+errors-time-attach-invoice-only = Les sessions ne se rattachent qu’à une facture, pas à un avoir.
+errors-time-attach-unavailable = Certaines sessions sont déjà facturées, en cours, supprimées ou inconnues.
+errors-time-if-match = If-Match doit être la version modifiée, par exemple « 3 ».
+errors-time-length-required = Indiquez la fin de la session ou sa durée en heures.

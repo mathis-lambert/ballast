@@ -18,6 +18,7 @@ import type { DraftInputData } from "../../validation";
 import { audit, type Actor } from "../workspace/audit";
 import { getClient, toClientProfile } from "../clients/clients";
 import { getPreferences, requireBusinessProfile, toBusinessInput } from "../workspace/settings";
+import { releaseCreditedSessions, timesheetFor } from "../time/timesheet";
 
 export type Invoice = typeof invoices.$inferSelect;
 export type InvoiceLine = typeof invoiceLines.$inferSelect;
@@ -276,6 +277,7 @@ function draftColumns(input: DraftInputData) {
     paymentTermsDays: input.paymentTermsDays,
     paymentTerms: input.paymentTerms,
     notes: input.notes,
+    ...(input.includeTimesheet !== undefined && { includeTimesheet: input.includeTimesheet }),
   };
 }
 
@@ -286,11 +288,16 @@ export async function createDraft(
   options: { kind?: Kind; creditedInvoiceId?: string } = {},
 ): Promise<Invoice> {
   const kind = options.kind ?? "invoice";
-  await getClient(db, input.clientId);
+  const client = await getClient(db, input.clientId);
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(invoices)
-      .values({ ...draftColumns(input), kind, creditedInvoiceId: options.creditedInvoiceId ?? null })
+      .values({
+        ...draftColumns(input),
+        includeTimesheet: kind === "invoice" && (input.includeTimesheet ?? client.timesheetAnnex),
+        kind,
+        creditedInvoiceId: options.creditedInvoiceId ?? null,
+      })
       .returning();
     const { rows, totals } = linesForInsert(row!.id, input, kind);
     if (rows.length) await tx.insert(invoiceLines).values(rows);
@@ -442,12 +449,15 @@ export async function documentOf(db: DbOrTx, invoice: Invoice): Promise<InvoiceD
     getPreferences(db),
     invoice.creditedInvoiceId ? getInvoice(db, invoice.creditedInvoiceId) : Promise.resolve(null),
   ]);
-  return buildInvoiceDocument(
-    draftInputOf(invoice, lines, credited),
-    toBusinessInput(business),
-    toClientProfile(client),
-    prefs.legalMentions,
-  );
+  const doc = buildInvoiceDocument(draftInputOf(invoice, lines, credited), toBusinessInput(business), toClientProfile(client), prefs.legalMentions);
+  return withTimesheet(db, invoice, doc);
+}
+
+/** Adds the billed sessions as an annex when the invoice includes them (document version 2). */
+async function withTimesheet(db: DbOrTx, invoice: Invoice, doc: InvoiceDocument): Promise<InvoiceDocument> {
+  if (!invoice.includeTimesheet || invoice.kind !== "invoice") return doc;
+  const timesheet = await timesheetFor(db, invoice.id);
+  return timesheet.rows.length ? { ...doc, version: 2, timesheet } : doc;
 }
 
 /* -------------------------------------------------------------- issuing */
@@ -520,11 +530,10 @@ export async function issueDocument(db: Db, actor: Actor, id: string): Promise<I
       getPreferences(tx),
     ]);
     const { seriesId, sequence, number } = await nextNumber(tx, draft.kind, draft.issueDate);
-    const doc = buildInvoiceDocument(
-      { ...draftInputOf(draft, lines, credited), number },
-      toBusinessInput(business),
-      toClientProfile(client),
-      prefs.legalMentions,
+    const doc = await withTimesheet(
+      tx,
+      draft,
+      buildInvoiceDocument({ ...draftInputOf(draft, lines, credited), number }, toBusinessInput(business), toClientProfile(client), prefs.legalMentions),
     );
     assertIssuable(doc);
 
@@ -548,6 +557,10 @@ export async function issueDocument(db: Db, actor: Actor, id: string): Promise<I
       .where(eq(invoices.id, id))
       .returning();
     await audit(tx, actor, "issue", draft.kind, id, { number, total: doc.totals.total, currency: doc.currency });
+    if (credited) {
+      const released = await releaseCreditedSessions(tx, credited.id);
+      if (released) await audit(tx, actor, "release_sessions", "invoice", credited.id, { sessions: released });
+    }
     return issued!;
   });
 }

@@ -47,6 +47,12 @@ const en = {
   page: "Page",
   of: "of",
   to: "to",
+  timesheet: "Timesheet",
+  timesheetFor: "Annex to",
+  date: "Date",
+  project: "Project",
+  work: "Work",
+  total: "Total",
 };
 
 export type Labels = typeof en;
@@ -98,6 +104,12 @@ const fr: Labels = {
   page: "Page",
   of: "sur",
   to: "au",
+  timesheet: "Relevé d’heures",
+  timesheetFor: "Annexe à",
+  date: "Date",
+  project: "Projet",
+  work: "Travail",
+  total: "Total",
 };
 
 export function labels(language: Language): Labels {

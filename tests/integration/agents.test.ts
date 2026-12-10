@@ -5,7 +5,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { TEST_URL, createTestDb, seedBasics, type TestDb } from "../support/db";
 import { users } from "@/server/db/schema";
 
-const RESOURCE = "http://localhost:3000/api/mcp";
+const BASE = "http://localhost:3000";
+const RESOURCE = `${BASE}/api/mcp`;
 
 describe.skipIf(!TEST_URL)("agents: OAuth and MCP (PostgreSQL)", () => {
   let t: TestDb;
@@ -57,13 +58,18 @@ describe.skipIf(!TEST_URL)("agents: OAuth and MCP (PostgreSQL)", () => {
       code_challenge_method: "S256",
       scope: "read write",
     };
-    await expect(oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, code_challenge_method: "plain" }), RESOURCE)).rejects.toThrow(/PKCE/);
-    await expect(oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, redirect_uri: "https://claude.ai/other" }), RESOURCE)).rejects.toThrow(
+    await expect(oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, code_challenge_method: "plain" }), BASE)).rejects.toThrow(/PKCE/);
+    await expect(oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, redirect_uri: "https://claude.ai/other" }), BASE)).rejects.toThrow(
       /redirect URI/,
     );
-    await expect(oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, scope: "admin" }), RESOURCE)).rejects.toThrow(/scopes/);
-    const ok = await oauth.validateAuthorizeRequest(new URLSearchParams(base), RESOURCE);
+    await expect(oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, scope: "admin" }), BASE)).rejects.toThrow(/scopes/);
+    const ok = await oauth.validateAuthorizeRequest(new URLSearchParams(base), BASE);
     expect(ok.request.scopes).toEqual(["read", "write"]);
+    expect(ok.request.resource).toBe(RESOURCE);
+    // A native app signs in for the REST API; any other resource is refused.
+    const api = await oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, resource: `${BASE}/api/v1` }), BASE);
+    expect(api.request.resource).toBe(`${BASE}/api/v1`);
+    await expect(oauth.validateAuthorizeRequest(new URLSearchParams({ ...base, resource: "https://other.example/api/v1" }), BASE)).rejects.toThrow(/resource/);
   });
 
   let refreshToken = "";
@@ -144,6 +150,7 @@ describe.skipIf(!TEST_URL)("agents: OAuth and MCP (PostgreSQL)", () => {
     const { APPROVAL_REQUIRED } = await import("@/server/agent/assistant");
     expect(Object.keys(APPROVAL_REQUIRED).sort()).toEqual(
       [
+        "attach_sessions_to_invoice",
         "delete_invoice_draft",
         "file_urssaf_declaration",
         "issue_invoice",

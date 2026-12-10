@@ -32,7 +32,8 @@ Ballast enforces the first in the database itself and keeps the rest up to date 
 
 ## Features
 
-- **Invoices in under two minutes.** Pick the client and the month; hours, rate, currency, language and VAT regime are prefilled. A live A4 preview shows the exact document that will be printed. Time tracked in [Timeit](https://github.com/mathis-lambert/timeit) can be imported as work-order lines.
+- **Invoices in under two minutes.** Pick the client and the month; hours, rate, currency, language and VAT regime are prefilled. A live A4 preview shows the exact document that will be printed.
+- **Time tracking that bills itself.** Track sessions per project (timer, or logged afterwards); each keeps the rate in force when it was recorded. Contract volumes (e.g. 40 h a month) show what is left and decide what happens past them. One request turns a period's unbilled time into a draft, with an optional timesheet annex; issuing freezes the sessions so they are never billed twice. An API with a change feed lets native and offline clients sync.
 - **Compliant numbering.** Numbers are assigned only at issuance, atomically in PostgreSQL (row lock on the series counter): unique, gapless and chronological under concurrent requests. Format and starting point are configurable to continue a series started elsewhere.
 - **Immutable once issued.** Issuing freezes a snapshot of seller, buyer, lines, totals and legal mentions. Database triggers refuse any change to or deletion of an issued document, its lines, its archived PDF and the audit log, even from raw SQL.
 - **PDFs worth sending.** Rendered by headless Chromium from the same HTML as the preview: selectable text, embedded fonts, A4, multi-page tables. The first PDF of each issued invoice is archived with its SHA-256 and served from then on. Invoices are written in English or French, per client.

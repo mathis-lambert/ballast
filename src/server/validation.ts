@@ -8,6 +8,7 @@ import { isDecimal, normalizeDecimal } from "@/core/money";
 import { TAX_REGIMES } from "@/core/tax/regimes";
 import { ACTIVITY_KINDS, TAX_STATUSES } from "@/core/compliance/thresholds";
 import { validateTemplate } from "@/core/invoice/numbering";
+import { HOUR_ROUNDINGS } from "@/core/time/entries";
 import type { Translate, TranslateArgs } from "@/i18n/translate";
 
 const trimmed = (max = 500) => z.string().trim().max(max);
@@ -81,6 +82,8 @@ export const clientInput = z.object({
   emailSubjectTemplate: optionalText(300),
   emailBodyTemplate: optionalText(5000),
   notes: optionalText(5000),
+  /** Omitted: unchanged (new clients: off). */
+  timesheetAnnex: z.boolean().optional(),
 });
 export type ClientInput = z.infer<typeof clientInput>;
 
@@ -109,6 +112,8 @@ export const draftInput = z
     paymentTermsDays: z.coerce.number().int().min(0).max(365),
     paymentTerms: optionalText(1000),
     notes: optionalText(5000),
+    /** Append the timesheet of the billed sessions. Omitted: the client's default. */
+    includeTimesheet: z.boolean().optional(),
     lines: z.array(lineInput).max(200),
   })
   .superRefine((v, ctx) => {
@@ -239,3 +244,60 @@ function fieldIssue(issue: z.core.$ZodIssue): FieldIssue {
 export function sayFields(fields: Record<string, FieldIssue>, t: Translate): Record<string, string> {
   return Object.fromEntries(Object.entries(fields).map(([field, issue]) => [field, t(issue.id, issue.args)]));
 }
+
+/* ------------------------------------------------------------ time tracking */
+
+const instant = z.coerce.date({ error: "errors-date" });
+const rate = decimalString({ maxDp: 4 });
+
+export const projectInput = z.object({
+  clientId: z.uuid(),
+  name: trimmed(120).min(1, "errors-required"),
+  color: z.enum(["coral", "blue", "green", "purple", "gold", "slate"]).default("blue"),
+  billable: z.boolean().default(true),
+  /** Empty: the client's rate and currency (or the contract's). */
+  hourlyRate: rate.nullish().transform((v) => v ?? null),
+  currency: currency.nullish().transform((v) => v ?? null),
+  archived: z.boolean().default(false),
+});
+export type ProjectInput = z.infer<typeof projectInput>;
+
+export const contractInput = z.object({
+  clientId: z.uuid(),
+  projectId: z.uuid().nullish().transform((v) => v ?? null),
+  hours: decimalString({ maxDp: 2 }).refine((v) => v !== "0", "errors-amount-zero"),
+  period: z.enum(["week", "month", "quarter"]).default("month"),
+  startsOn: isoDate,
+  hourlyRate: rate.nullish().transform((v) => v ?? null),
+  currency: currency.nullish().transform((v) => v ?? null),
+  overLimit: z.enum(["billable", "not_billable", "ask"]).default("ask"),
+  warnAtPercent: z.coerce.number().int().min(1).max(100).default(80),
+  notes: optionalText(1000),
+});
+export type ContractInput = z.infer<typeof contractInput>;
+
+/** A session as a client sends it. Rate and currency are resolved by the server when omitted. */
+export const timeEntryInput = z
+  .object({
+    projectId: z.uuid(),
+    title: z.string().trim().max(300).default(""),
+    startedAt: instant,
+    endedAt: instant.nullish().transform((v) => v ?? null),
+    billable: z.boolean().optional(),
+    hourlyRate: rate.optional(),
+    currency: currency.optional(),
+  })
+  .refine((v) => v.endedAt === null || v.endedAt > v.startedAt, { path: ["endedAt"], message: "errors-time-order" });
+export type TimeEntryInput = z.infer<typeof timeEntryInput>;
+
+export const invoiceFromTimeInput = z.object({
+  clientId: z.uuid(),
+  from: isoDate,
+  to: isoDate,
+  rounding: z.enum(HOUR_ROUNDINGS).optional(),
+  /** For contracts whose over-limit rule is "ask". */
+  overLimit: z.enum(["include", "exclude"]).optional(),
+  issueDate: isoDate.optional(),
+  includeTimesheet: z.boolean().optional(),
+});
+export type InvoiceFromTimeInput = z.infer<typeof invoiceFromTimeInput>;

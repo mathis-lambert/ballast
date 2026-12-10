@@ -10,6 +10,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -17,6 +18,7 @@ import {
   integer,
   jsonb,
   numeric,
+  pgSequence,
   pgTable,
   primaryKey,
   text,
@@ -142,6 +144,8 @@ export const preferences = pgTable(
     desSaturdayIsWorkingDay: boolean("des_saturday_is_working_day").notNull().default(true),
     emailSubjectTemplate: text("email_subject_template").notNull(),
     emailBodyTemplate: text("email_body_template").notNull(),
+    /** How tracked hours become invoice quantities: exact, to the hundredth, or to the quarter hour. */
+    timeRounding: text("time_rounding").$type<"exact" | "hundredth" | "quarter">().notNull().default("hundredth"),
     updatedAt: updatedAt(),
   },
   (t) => [check("preferences_singleton", sql`${t.id} = 1`)],
@@ -175,11 +179,90 @@ export const clients = pgTable(
     emailSubjectTemplate: text("email_subject_template"),
     emailBodyTemplate: text("email_body_template"),
     notes: text("notes"),
+    /** Default for new invoices: append the timesheet of the billed sessions. */
+    timesheetAnnex: boolean("timesheet_annex").notNull().default(false),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index("clients_name_idx").on(t.legalName)],
+);
+
+/* ----------------------------------------------------------- time tracking */
+
+/**
+ * Orders every change to projects and time entries, for the sync feed (`/api/v1/time/changes`):
+ * a client asks for what changed after the last sequence it saw. Set by triggers on insert and update.
+ */
+export const timeChangeSeq = pgSequence("time_change_seq");
+
+export const PROJECT_COLORS = ["coral", "blue", "green", "purple", "gold", "slate"] as const;
+export type ProjectColor = (typeof PROJECT_COLORS)[number];
+
+/** What work is tracked against, and the work order an invoice line carries. */
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id),
+    name: text("name").notNull(),
+    color: text("color").$type<ProjectColor>().notNull().default("blue"),
+    billable: boolean("billable").notNull().default(true),
+    /** Null: the client's rate and currency apply (or the contract's, when one fixes them). */
+    hourlyRate: numeric("hourly_rate", { precision: 18, scale: 4 }),
+    currency: text("currency"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    seq: bigint("seq", { mode: "number" }).notNull().default(sql`nextval('time_change_seq')`),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("projects_client_idx").on(t.clientId),
+    index("projects_seq_idx").on(t.seq),
+    uniqueIndex("projects_client_name_unique").on(t.clientId, t.name),
+  ],
+);
+
+export const CONTRACT_PERIODS = ["week", "month", "quarter"] as const;
+export type ContractPeriod = (typeof CONTRACT_PERIODS)[number];
+export const OVER_LIMIT_RULES = ["billable", "not_billable", "ask"] as const;
+export type OverLimitRule = (typeof OVER_LIMIT_RULES)[number];
+
+/**
+ * Agreed volume with a client (or one of its projects): e.g. 40 hours a month. A change of
+ * terms is a new row from a date; the previous one ends the day before. History is never edited.
+ */
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id),
+    /** Null: every project of the client counts towards the volume. */
+    projectId: uuid("project_id").references(() => projects.id),
+    hours: numeric("hours", { precision: 10, scale: 2 }).notNull(),
+    period: text("period").$type<ContractPeriod>().notNull().default("month"),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on"),
+    /** Null: the project's or client's rate applies. */
+    hourlyRate: numeric("hourly_rate", { precision: 18, scale: 4 }),
+    currency: text("currency"),
+    overLimit: text("over_limit").$type<OverLimitRule>().notNull().default("ask"),
+    /** Share of the volume at which a warning shows, in percent. */
+    warnAtPercent: integer("warn_at_percent").notNull().default(80),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("contracts_client_idx").on(t.clientId, t.startsOn),
+    check("contracts_hours_positive", sql`${t.hours} > 0`),
+    check("contracts_dates", sql`${t.endsOn} IS NULL OR ${t.endsOn} >= ${t.startsOn}`),
+    check("contracts_warn_range", sql`${t.warnAtPercent} BETWEEN 1 AND 100`),
+  ],
 );
 
 /* -------------------------------------------------------------- numbering */
@@ -244,6 +327,8 @@ export const invoices = pgTable(
     pdfFileId: uuid("pdf_file_id").references(() => files.id),
     /** "app" = issued here; "imported" = recorded from another tool to keep the sequence. */
     source: text("source").$type<"app" | "imported">().notNull().default("app"),
+    /** Append the timesheet of the billed sessions (frozen with the document at issuance). */
+    includeTimesheet: boolean("include_timesheet").notNull().default(false),
     issuedAt: timestamp("issued_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -283,6 +368,45 @@ export const invoiceLines = pgTable(
     amount: money("amount").notNull(),
   },
   (t) => [index("invoice_lines_invoice_idx").on(t.invoiceId, t.position)],
+);
+
+/**
+ * A session of work. Its rate and currency are those in force when it was recorded: changing a
+ * project or contract never rewrites history. Once billed by an issued invoice it is frozen
+ * (drizzle/0004_time_integrity.sql). Ids may come from the client (offline creation); deletion is a
+ * tombstone so every device learns about it through the change feed.
+ */
+export const timeEntries = pgTable(
+  "time_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id),
+    title: text("title").notNull().default(""),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    /** Null while the timer runs. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    billable: boolean("billable").notNull(),
+    hourlyRate: numeric("hourly_rate", { precision: 18, scale: 4 }).notNull(),
+    currency: text("currency").notNull(),
+    /** The invoice that bills it: a draft reserves it, an issued invoice freezes it. */
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    /** Incremented on every change; writes may require the version they were based on. */
+    version: integer("version").notNull().default(1),
+    seq: bigint("seq", { mode: "number" }).notNull().default(sql`nextval('time_change_seq')`),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("time_entries_project_idx").on(t.projectId, t.startedAt),
+    index("time_entries_started_idx").on(t.startedAt),
+    index("time_entries_invoice_idx").on(t.invoiceId),
+    index("time_entries_seq_idx").on(t.seq),
+    check("time_entries_order", sql`${t.endedAt} IS NULL OR ${t.endedAt} > ${t.startedAt}`),
+    check("time_entries_rate", sql`${t.hourlyRate} >= 0`),
+  ],
 );
 
 /* --------------------------------------------------------------- payments */

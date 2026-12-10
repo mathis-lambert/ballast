@@ -11,13 +11,14 @@ src/core/      Pure domain. No I/O, no framework. Runs in the browser and on the
   tax/regimes.ts       VAT regimes and the data-driven legal-mention engine
   compliance/          DES aggregation and deadlines, URSSAF estimate, CSV
   document/            The invoice document model, its HTML template, labels (en/fr), email template
+  time/                Session durations and days, contract periods and volumes, tracked time to invoice lines
   integrations/        Timeit CSV import
   dates.ts countries.ts
 
 src/server/    Side effects. Only server code imports it.
   agent/               Tool registry shared by MCP and the assistant; MCP server; assistant loop
   db/                  Drizzle schema, client, migrator
-  services/            Use cases: invoices, clients, payments, revenue, DES, FX (ECB), VIES, documents, settings
+  services/            Use cases: invoices, clients, payments, revenue, DES, FX (ECB), VIES, documents, settings, time (projects, contracts, sessions, timer, sync feed, invoicing)
   auth/                Password hashing, sessions, API tokens, rate limiting
   pdf.ts storage.ts    Chromium rendering, file storage
   validation.ts        Zod schemas shared by the UI and the API
@@ -40,6 +41,8 @@ Rules: `core` imports nothing from `server` or `app`. Pages and actions never to
 | `document_series`, `series_counters` | Numbering template per kind (invoice, credit note) and the next value per period |
 | `invoices`, `invoice_lines` | Drafts and issued documents. `snapshot` (JSONB) is the frozen render data |
 | `payments` | Money received: amount in invoice currency, gross EUR value (bank or ECB), fees apart |
+| `projects`, `contracts` | What time is tracked against (per client, rate override), and agreed volumes (e.g. 40 h a month) versioned by start date |
+| `time_entries` | Sessions with the rate frozen when recorded, the invoice that bills them, a version and a change sequence for offline clients; deletion is a tombstone |
 | `files` | Archived PDFs (with SHA-256), receipts, logo. Bytes live in `DATA_DIR/files` |
 | `fx_rates` | ECB reference rates cache (never changes once published) |
 | `vat_checks` | Every VIES answer, kept as evidence |
@@ -78,7 +81,8 @@ Application bugs or manual SQL can't break these:
 - archived PDFs and originals: no update or delete;
 - a filed DES keeps its figures;
 - the audit log is append-only (no update, delete or truncate);
-- check constraints tie state to number and snapshot, and credit notes to their invoice; unique indexes on number and (series, sequence).
+- check constraints tie state to number and snapshot, and credit notes to their invoice; unique indexes on number and (series, sequence);
+- time (`drizzle/0004_time_integrity.sql`): one running session; no session in the future; a session is billed only by an invoice of its own client; a session billed by an issued invoice is frozen, and released only once credit notes cancel that invoice entirely; every change gets a new version and place in the change feed.
 
 Tests in `tests/integration` exercise each rule with raw SQL, and run 25 concurrent issuances across five connection pools to check numbers are unique and gapless.
 

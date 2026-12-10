@@ -15,3 +15,8 @@ export function baseUrl(request?: Request): string {
 export function mcpResource(request?: Request): string {
   return `${baseUrl(request)}/api/mcp`;
 }
+
+/** The REST API as an OAuth resource (native apps sign in for it, e.g. Ballast for Mac). */
+export function apiResource(request?: Request): string {
+  return `${baseUrl(request)}/api/v1`;
+}

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { API_SCOPES, type ApiScope } from "@/server/db/schema";
 import { issueCode, validateAuthorizeRequest } from "@/server/auth/oauth";
 import { requireUser } from "@/server/auth/session";
-import { baseUrl, mcpResource } from "@/server/base-url";
+import { baseUrl } from "@/server/base-url";
 
 async function currentRequest(): Promise<Request> {
   const h = await headers();
@@ -22,7 +22,7 @@ export async function decideAction(query: string, form: FormData): Promise<void>
   const user = await requireUser();
   const request = await currentRequest();
   const params = new URLSearchParams(query);
-  const { request: auth } = await validateAuthorizeRequest(params, mcpResource(request));
+  const { request: auth } = await validateAuthorizeRequest(params, baseUrl(request));
   const target = new URL(auth.redirectUri);
   if (auth.state) target.searchParams.set("state", auth.state);
   target.searchParams.set("iss", baseUrl(request));

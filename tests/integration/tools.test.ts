@@ -66,4 +66,21 @@ describe.skipIf(!TEST_URL)("setup tools (PostgreSQL)", () => {
     expect(filed.receipts).toEqual([payment.paymentId]);
     expect(filed.revenueDeclared).toBe("100");
   });
+
+  it("tracks and invoices time through the agent tools", async () => {
+    const { id: projectId } = (await run("save_project", { project: { clientId, name: "Ellie" } })) as { id: string };
+    const logged = await run("log_time", { projectId, title: "Agents", startedAt: "2026-11-03T09:00:00+01:00", hours: "2.5" });
+    expect(logged.hours).toBe("2.50");
+    await run("log_time", { projectId, title: "Review", startedAt: "2026-11-04T09:00:00+01:00", endedAt: "2026-11-04T10:15:00+01:00" });
+    await expect(run("log_time", { projectId, startedAt: "2026-11-05T09:00:00+01:00" })).rejects.toThrow();
+
+    const listed = (await run("list_time", { from: "2026-11-01", to: "2026-11-30" })) as { sessions: { hours: string }[]; totalHours: string };
+    expect([listed.sessions.length, listed.totalHours]).toEqual([2, "3.75"]);
+    const unbilled = (await run("get_unbilled_time", { clientId })) as { clients: { hours: string }[] };
+    expect(unbilled.clients[0]!.hours).toBe("3.75");
+
+    const invoiced = (await run("invoice_time", { clientId, from: "2026-11-01", to: "2026-11-30" })) as { invoiceId: string; report: { totalHours: string } };
+    expect(invoiced.report.totalHours).toBe("3.75");
+    expect(((await run("get_unbilled_time", { clientId })) as { clients: unknown[] }).clients).toEqual([]);
+  });
 });

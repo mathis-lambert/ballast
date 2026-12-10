@@ -103,5 +103,13 @@ const long = buildInvoiceDocument(
   DEFAULT_MENTIONS,
 );
 await writeFile(path.join(out, "sample-long.pdf"), await renderInvoicePdf(long));
+
+// Time-tracked invoice with its timesheet annex (document version 2).
+const days = Array.from({ length: 18 }, (_, i) => `2026-11-${String(3 + i).padStart(2, "0")}`);
+const timesheet = {
+  rows: days.map((date, i) => ({ date, project: i % 3 ? "Ellie" : "Frontend", title: i % 4 ? `Agents: step ${i + 1}` : "", hours: ((i % 5) + 1.5).toFixed(2) })),
+  totalHours: days.reduce((total, _, i) => total + (i % 5) + 1.5, 0).toFixed(2),
+};
+await writeFile(path.join(out, "sample-timesheet.pdf"), await renderInvoicePdf({ ...doc, version: 2, timesheet }));
 console.info(`Written to ${out}`);
 process.exit(0);

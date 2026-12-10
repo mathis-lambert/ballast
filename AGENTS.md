@@ -20,12 +20,12 @@ Before finishing: `npm run check`, the integration suite if you touched `src/ser
 
 - `src/core` is pure: no I/O, no Next.js, no database. It runs in the browser (live preview) and on the server.
 - Money and quantities are decimal strings and `big.js` (strict mode). Never `Number`/`parseFloat` for amounts; geometry in charts is the only exception.
-- Pages, actions and API routes call services in `src/server/services/<domain>/` (invoicing, clients, compliance, workspace, overview); they never query tables directly. Inputs go through the Zod schemas in `src/server/validation.ts`.
+- Pages, actions and API routes call services in `src/server/services/<domain>/` (invoicing, clients, compliance, workspace, overview, time); they never query tables directly. Inputs go through the Zod schemas in `src/server/validation.ts`.
 - Every page, action and file route checks the session (`requireUser`/`getCurrentUser`). `proxy.ts` is only an optimistic redirect.
-- Issued documents are immutable. Never add code that updates them; corrections are credit notes. Integrity rules live in `drizzle/0001_integrity.sql` — schema changes go through a new migration, never by editing an applied one.
+- Issued documents are immutable. Never add code that updates them; corrections are credit notes. Integrity rules live in `drizzle/0001_integrity.sql` and `drizzle/0004_time_integrity.sql` (sessions billed by an issued invoice are frozen too) — schema changes go through a new migration, never by editing an applied one.
 - Agent capabilities live in `src/server/agent/tools.ts` only (scope + risk + zod input + handler calling services). Mark anything that creates a legal or financial record as `sensitive`. Never add a tool that fetches arbitrary URLs or sends messages.
 - Statuses are derived (`core/invoice/status.ts`), never stored.
-- The invoice snapshot (`InvoiceDocument`, version 1) is a stored contract: changing its shape needs a new version and a renderer that still reads old ones.
+- The invoice snapshot (`InvoiceDocument`, versions 1 and 2; 2 adds the timesheet annex) is a stored contract: changing its shape needs a new version and a renderer that still reads old ones.
 - Escape every interpolated value in `render-html.ts`. Don't log query parameters or personal data.
 - Every word the interface shows comes from Project Fluent (`src/i18n/messages/<locale>/<namespace>.ftl`, English and French, same ids) through `t()` (`getI18n()` on the server, `useI18n()` on the client); see docs/I18N.md. Never hard-code UI text; English is sentence case with plain verbs. Dates and money are formatted with the request locale. Model-facing text (assistant prompt, tools, MCP) and invoice documents (`src/core/document/labels.ts`, per document language) are not interface text. `tests/unit/i18n.test.ts` keeps languages in sync.
 - UI is layered; build from the lowest layer that fits and never style raw HTML controls:

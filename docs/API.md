@@ -14,9 +14,11 @@ Permissions:
 
 | Scope | Allows |
 | --- | --- |
-| `read` | Clients, invoices, PDFs, receipts ledger |
-| `write` | Create clients and draft invoices, record payments |
-| `issue` | Issue drafts (assigns the definitive number) |
+| `read` | Clients, invoices, PDFs, receipts ledger, projects, time, budgets |
+| `write` | Create clients and draft invoices, record payments, track time, invoice tracked time |
+| `issue` | Issue drafts (assigns the definitive number), link sessions to issued invoices |
+
+Native apps (Ballast for Mac) sign in with OAuth 2.1 instead (authorization code + PKCE, dynamic registration, a private-use redirect scheme) and request the resource `<instance>/api/v1`. Their tokens work on the REST API only; tokens issued for MCP don't.
 
 Repeated failed authentications from one IP are throttled. Errors use `application/problem+json` (RFC 9457); validation errors list fields under `errors`.
 
@@ -54,3 +56,24 @@ curl -s -X POST https://ballast.example.com/api/v1/invoices/<id>/issue -H "Autho
 ```
 
 Drafts created through the API show up in the app for review before issuing; keep `issue` out of a token if you want issuing to stay a manual step.
+
+## Time tracking
+
+Projects belong to clients; sessions belong to projects and keep the rate in force when they were recorded (the contract's, else the project's, else the client's).
+
+```bash
+# Start the timer (the running session stops at the same instant), then stop it
+curl -s -X POST $BASE/api/v1/time/timer/start -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"projectId": "…", "title": "Agents"}'
+curl -s -X POST $BASE/api/v1/time/timer/stop -H "Authorization: Bearer $TOKEN"
+
+# Draft the invoice of November's unbilled sessions: one line per project and rate
+curl -s $BASE/api/v1/time/invoice -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"clientId": "…", "from": "2026-11-01", "to": "2026-11-30", "includeTimesheet": true}'
+# → 201 { "data": { "invoice": { … }, "report": { "totalHours": "37.73", "overLimit": [], … } } }
+```
+
+The draft reserves its sessions (deleting it releases them); issuing freezes them, and with `includeTimesheet` the invoice gets a timesheet annex. A contract volume (`POST /contracts`, e.g. 40 h a month) decides what happens past it: `billable`, `not_billable` (left out), or `ask` (included and reported, or send `overLimit: "exclude"`).
+
+### Offline clients
+
+A client that keeps a local copy creates sessions under its own UUID with `PUT /time/entries/{id}`, sending the version it edited in `If-Match` (none when creating). A stale version answers `409` and changes nothing. It then reads `GET /time/changes?since=<cursor>` (projects and sessions in the order they changed, deletions as tombstones) and stores the returned cursor, fetching again while `more` is true. Two timers started on two devices while offline resolve like a switch: the earlier one ends when the later one began.

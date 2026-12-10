@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/server/auth/session";
 import { OAuthError, validateAuthorizeRequest } from "@/server/auth/oauth";
-import { mcpResource } from "@/server/base-url";
+import { baseUrl } from "@/server/base-url";
 import { ConsentForm } from "./consent-form";
 import { Alert } from "@/components/ui/alert";
 import { getI18n } from "@/i18n/server";
@@ -29,7 +29,7 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
   const request = new Request(`${proto}://${host}/oauth/authorize`);
 
-  const validated = await validateAuthorizeRequest(params, mcpResource(request)).then(
+  const validated = await validateAuthorizeRequest(params, baseUrl(request)).then(
     (v) => ({ ok: true as const, ...v }),
     (error: unknown) => ({ ok: false as const, message: error instanceof OAuthError ? error.message : t("auth-oauth-invalid") }),
   );

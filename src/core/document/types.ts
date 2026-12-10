@@ -6,7 +6,8 @@ import type { Language, TaxRegime } from "../tax/regimes";
  * Bump `version` and keep old renderers working if this shape changes.
  */
 export interface InvoiceDocument {
-  version: 1;
+  /** 1: the original shape. 2: adds `timesheet` (time-tracked invoices); renderers read both. */
+  version: 1 | 2;
   kind: "invoice" | "credit_note";
   number: string | null; // null while drafting
   language: Language;
@@ -34,6 +35,14 @@ export interface InvoiceDocument {
   notes: string | null;
   creditedInvoice: { number: string; issueDate: string } | null;
   theme: { template: "classic"; accent: string; showWorkOrders: boolean };
+  /** Version 2: the sessions billed, printed as an annex when the invoice includes them. */
+  timesheet?: Timesheet;
+}
+
+/** Billed sessions, in the business time zone, as frozen at issuance. */
+export interface Timesheet {
+  rows: { date: string; project: string; title: string; hours: string }[];
+  totalHours: string;
 }
 
 export interface PartySeller {

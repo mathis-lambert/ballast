@@ -18,7 +18,8 @@
     "seed:demo": "tsx --conditions=react-server --import ./scripts/support/ftl.mjs scripts/seed-demo.mts",
     "check": "npm run typecheck && npm run lint && npm run test:unit",
     "pdf:sample": "tsx --conditions=react-server --import ./scripts/support/ftl.mjs scripts/render-sample.mts",
-    "brand:icons": "tsx --conditions=react-server --import ./scripts/support/ftl.mjs scripts/brand-icons.mts"
+    "brand:icons": "tsx --conditions=react-server --import ./scripts/support/ftl.mjs scripts/brand-icons.mts",
+    "import:timeit": "tsx scripts/import-timeit.mts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.97",

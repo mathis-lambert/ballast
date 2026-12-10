@@ -84,3 +84,23 @@ errors-bic = Invalid BIC
 errors-color = Use a hex color like #111111
 errors-template = { $detail }
 errors-urssaf-receipt-unavailable = A receipt can’t be included in this declaration: it falls outside it and the next period, or it is already declared.
+
+# Time tracking
+errors-project-not-found = Project not found
+errors-project-currency-needs-rate = Give the rate that goes with this currency.
+errors-project-client-fixed = A project stays with its client. Create a new project for another client.
+errors-project-archived = This project is archived. Restore it to track time on it.
+errors-contract-project-client = This project belongs to another client.
+errors-contract-starts-before = The current terms start on { $date }: new terms must start after that.
+errors-contract-not-found = Contract not found
+errors-contract-end-before-start = A contract can't end before it starts.
+errors-time-order = The end must be after the start.
+errors-time-entry-not-found = Session not found
+errors-time-version-conflict = This session changed elsewhere (now version { $version }). Reload it and try again.
+errors-timer-not-running = No timer is running.
+errors-timer-switch-before-start = The new session must start after the running one.
+errors-time-nothing-to-invoice = No unbilled, billable session in this period.
+errors-time-attach-invoice-only = Sessions can only be linked to an invoice, not a credit note.
+errors-time-attach-unavailable = Some sessions are already invoiced, running, deleted or unknown.
+errors-time-if-match = If-Match must be the version you edited, e.g. "3".
+errors-time-length-required = Give the session's end or its length in hours.

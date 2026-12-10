@@ -117,8 +117,12 @@ export interface AuthorizeRequest {
   resource: string;
 }
 
-/** Validates an authorization request. Errors before the redirect URI is trusted must not redirect. */
-export async function validateAuthorizeRequest(params: URLSearchParams, expectedResource: string): Promise<{ request: AuthorizeRequest; clientName: string }> {
+/**
+ * Validates an authorization request. Errors before the redirect URI is trusted must not redirect.
+ * A token is for one resource: the MCP endpoint (the default, also when the client names the
+ * site itself) or the REST API (`<base>/api/v1`, for native apps).
+ */
+export async function validateAuthorizeRequest(params: URLSearchParams, base: string): Promise<{ request: AuthorizeRequest; clientName: string }> {
   const client = await getClientById(params.get("client_id") ?? "");
   if (!client) throw new OAuthError("invalid_client", "Unknown client. Register it again from your AI app.");
   const redirectUri = params.get("redirect_uri") ?? "";
@@ -128,10 +132,9 @@ export async function validateAuthorizeRequest(params: URLSearchParams, expected
   if (params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge)) {
     throw new OAuthError("invalid_request", "PKCE with S256 is required.");
   }
-  const resource = params.get("resource") ?? expectedResource;
-  if (resource !== expectedResource && resource !== expectedResource.replace(/\/api\/mcp$/, "")) {
-    throw new OAuthError("invalid_target", "Unknown resource.");
-  }
+  const requested = params.get("resource") ?? `${base}/api/mcp`;
+  const resource = requested === base ? `${base}/api/mcp` : requested;
+  if (resource !== `${base}/api/mcp` && resource !== `${base}/api/v1`) throw new OAuthError("invalid_target", "Unknown resource.");
   return {
     clientName: client.name,
     request: {
@@ -140,7 +143,7 @@ export async function validateAuthorizeRequest(params: URLSearchParams, expected
       codeChallenge,
       scopes: parseScopes(params.get("scope")),
       state: params.get("state"),
-      resource: expectedResource,
+      resource,
     },
   };
 }

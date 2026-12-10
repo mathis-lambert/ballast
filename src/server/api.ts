@@ -5,6 +5,7 @@
 import "server-only";
 import { log } from "@/server/log";
 import { authenticateBearer } from "./auth/bearer";
+import { apiResource } from "./base-url";
 import { clearAttempts, clientIp, rateLimited, recordAttempt } from "./auth/rate-limit";
 import type { ApiScope } from "./db/schema";
 import { english, UserError } from "./errors";
@@ -19,9 +20,8 @@ export function api<C>(scope: ApiScope, handler: (ctx: { request: Request; actor
     const ip = clientIp(request.headers);
     const key = `api:${ip}`;
     if (rateLimited(key, 20)) return problem(429, english("errors-api-rate-limited"));
-    const found = await authenticateBearer(request.headers.get("authorization"));
-    // OAuth access tokens are audience-bound to the MCP endpoint; the REST API takes personal tokens.
-    const auth = found?.via === "api_token" ? found : null;
+    // Personal tokens, and OAuth tokens issued for the REST API (not those for MCP: audience-bound).
+    const auth = await authenticateBearer(request.headers.get("authorization"), apiResource(request));
     if (!auth) {
       recordAttempt(key);
       return problem(401, english("errors-api-unauthorized"));
@@ -51,3 +51,13 @@ export async function jsonBody(request: Request): Promise<unknown> {
     throw new UserError("errors-json-malformed");
   }
 }
+
+/** The version a write is based on (`If-Match: "3"`), for optimistic concurrency. */
+export function ifMatchVersion(request: Request): number | undefined {
+  const raw = request.headers.get("if-match")?.trim().replace(/^W\//, "").replace(/"/g, "");
+  if (!raw) return undefined;
+  const version = Number(raw);
+  if (!Number.isInteger(version) || version < 1) throw new UserError("errors-time-if-match");
+  return version;
+}
+

@@ -6,7 +6,7 @@ Ballast is built to be operated by AI agents as well as by hand. Three ways in, 
 | --- | --- | --- |
 | **MCP server** `/api/mcp` | Claude (claude.ai, Desktop, Code), ChatGPT, Cursor, any MCP client | OAuth 2.1 (sign in and approve) or a personal token |
 | **In-app assistant** (⌘J) | Asking and acting from inside the app | Your session |
-| **REST API** `/api/v1` | Scripts, Timeit, integrations | Personal token |
+| **REST API** `/api/v1` | Scripts, integrations, native apps | Personal token, or OAuth for the resource `/api/v1` |
 
 All three call the same services as the UI. Integrity rules (numbering, immutability, credit notes) are enforced by PostgreSQL, so no agent can bypass them.
 
@@ -30,7 +30,12 @@ Defined once in `src/server/agent/tools.ts` and shared by MCP and the assistant.
 | `record_payment` | write | **sensitive** |
 | `update_business_profile`, `update_settings` — what future invoices print | write | **sensitive** |
 | `file_urssaf_declaration` — records what was declared, and the receipts it covered | write | **sensitive** |
+| `list_projects`, `list_time`, `get_unbilled_time`, `get_budget_usage` | read | read |
+| `start_timer`, `stop_timer`, `log_time`, `update_time_entry`, `delete_time_entry` | write | write |
+| `save_project`, `set_contract` | write | write |
+| `invoice_time` — drafts the invoice of unbilled sessions (contract volumes applied) | write | write |
 | `issue_invoice` — assigns the legal number, irreversible | issue | **sensitive** |
+| `attach_sessions_to_invoice` — links sessions to an invoice that already bills them | issue | **sensitive** |
 | `record_existing_invoice` — an invoice issued with another tool, under its number | issue | **sensitive** |
 
 - **Scope** is what a token or OAuth grant needs. Tools outside the granted scopes aren't even listed to the client.
