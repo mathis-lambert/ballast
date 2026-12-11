@@ -38,6 +38,7 @@ import { setThemePreference, useThemePreference } from "@/lib/theme";
 import { initials } from "@/core/format";
 import { BRAND } from "@/core/brand";
 import { setLocaleAction } from "@/i18n/actions";
+import { HeaderTimer, SidebarTimer } from "@/components/time/timer";
 import { useI18n } from "@/i18n/client";
 import { LOCALE_NAMES, LOCALES } from "@/i18n/config";
 import { cn } from "@/lib/utils";
@@ -194,6 +195,7 @@ function SidebarBody({
           <Kbd>⌘K</Kbd>
         </Button>
       </div>
+      <SidebarTimer onNavigate={onNavigate} />
       <div className="focus-inset flex-1 overflow-y-auto">
         <NavLinks counts={counts} onNavigate={onNavigate} />
       </div>
@@ -229,6 +231,8 @@ export function Sidebar(props: SidebarProps) {
           <Mark className="size-5" />
           <span className="text-body font-semibold">{BRAND.name}</span>
         </Link>
+        <div className="flex items-center gap-2">
+        <HeaderTimer />
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" aria-label={t("nav-open-menu")}>
@@ -241,6 +245,7 @@ export function Sidebar(props: SidebarProps) {
             <SidebarBody {...props} onNavigate={() => setOpen(false)} />
           </SheetContent>
         </Sheet>
+        </div>
       </header>
     </>
   );

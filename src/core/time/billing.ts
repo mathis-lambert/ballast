@@ -15,7 +15,7 @@ export interface BillableEntry {
   title: string;
   startedAt: Date;
   endedAt: Date;
-  /** Civil day in the business time zone (entryDay). */
+  /** Working day in the business time zone (entryDay: 05:00 to 05:00). */
   day: string;
   hourlyRate: string;
   currency: string;

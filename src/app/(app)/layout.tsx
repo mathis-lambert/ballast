@@ -2,6 +2,9 @@ import { AssistantProvider } from "@/components/assistant/assistant";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { ConfirmProvider } from "@/components/app/actions/confirm";
 import { AppShell } from "@/components/layout/app-shell";
+import { TimerProvider } from "@/components/time/timer";
+import { runningEntry } from "@/server/services/time/entries";
+import { projectChoices } from "@/server/services/time/projects";
 import { Sidebar } from "@/components/layout/sidebar";
 import { assistantConfig } from "@/server/agent/assistant";
 import { requireUser } from "@/server/auth/session";
@@ -16,7 +19,7 @@ import { logout } from "../(auth)/actions";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   // Only what the shell shows: two badge counts, the palette's latest invoices, the DES to file.
-  const [drafts, pastDue, recent, clients, des, business, prefs] = await Promise.all([
+  const [drafts, pastDue, recent, clients, des, business, prefs, running, projects] = await Promise.all([
     countDrafts(db()),
     listInvoices(db(), { kind: "invoice", pastDue: true }),
     listInvoices(db(), { limit: 300 }),
@@ -24,6 +27,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     desDeadlines(db()),
     getBusinessProfile(db()),
     getPreferences(db()),
+    runningEntry(db()),
+    projectChoices(db()),
   ]);
   const counts = {
     drafts,
@@ -35,6 +40,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <ConfirmProvider>
       <AssistantProvider info={{ enabled, model, today: todayIn(prefs.timezone) }}>
+        <TimerProvider
+          initial={running && { id: running.id, projectId: running.projectId, title: running.title, startedAt: running.startedAt.toISOString() }}
+          projects={projects.map((p) => ({ id: p.id, name: p.name, color: p.color, clientName: p.clientName }))}
+        >
         <CommandPalette
           data={{
             clients: clients.map((c) => ({ id: c.id, name: clientLabel(c) })),
@@ -47,6 +56,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {children}
           </AppShell>
         </CommandPalette>
+        </TimerProvider>
       </AssistantProvider>
     </ConfirmProvider>
   );

@@ -12,7 +12,6 @@ src/core/      Pure domain. No I/O, no framework. Runs in the browser and on the
   compliance/          DES aggregation and deadlines, URSSAF estimate, CSV
   document/            The invoice document model, its HTML template, labels (en/fr), email template
   time/                Session durations and days, contract periods and volumes, tracked time to invoice lines
-  integrations/        Timeit CSV import
   dates.ts countries.ts
 
 src/server/    Side effects. Only server code imports it.

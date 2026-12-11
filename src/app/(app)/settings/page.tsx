@@ -9,6 +9,7 @@ import {
   Bot,
   Building2,
   ChevronRight,
+  Cpu,
   Hash,
   KeyRound,
   Landmark,
@@ -17,10 +18,9 @@ import {
   Palette,
   Plug,
   Scale,
+  Server,
   Shield,
   Smartphone,
-  Sparkles,
-  Terminal,
   type LucideIcon,
 } from "lucide-react";
 import { formatMoney } from "@/core/money";
@@ -57,16 +57,17 @@ import {
   savePreferencesAction,
   saveSeriesAction,
 } from "./actions";
-import { CopyIconButton } from "@/components/app/actions/copy";
-import { AccentColorField, AppDisconnect, EmailTemplateEditor, LogoForm, SessionRevoke, SignOutOthers, TokenCreator, TokenRevoke } from "./client";
-import { DescriptionList } from "@/components/app/data/description-list";
-import { IconTile } from "@/components/app/identity/icon-tile";
+import { AccentColorField, AppDisconnect, EmailTemplateEditor, LogoForm, SessionRevoke, SignOutOthers, TokenDialog, TokenRevoke } from "./client";
+import { McpConnect } from "./mcp-connect";
+import { VendorLogo, vendorOf } from "@/components/app/identity/vendor-logo";
 import { ListEmpty } from "@/components/app/data/list-empty";
 import { PageHeader } from "@/components/app/layout/page-header";
 import { FormSection } from "@/components/app/layout/section";
+import { IconTile } from "@/components/app/identity/icon-tile";
+import { ListRow } from "@/components/app/data/list-row";
 import { boxClass } from "@/components/app/layout/styles";
 import { ActionForm, SubmitButton } from "@/components/form/action-form";
-import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/form/fields";
+import { CheckboxField, HintIcon, SelectField, TextAreaField, TextField } from "@/components/form/fields";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -77,29 +78,29 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("settings-title") };
 }
 
-function settingsGroups(t: Translate): { label: string; tabs: { id: string; label: string; icon: LucideIcon; description: string }[] }[] {
+function settingsGroups(t: Translate): { label: string; tabs: { id: string; label: string; icon: LucideIcon; hint?: string }[] }[] {
   return [
     {
       label: t("settings-group-business"),
       tabs: [
-        { id: "business", label: t("settings-tab-business"), icon: Building2, description: t("settings-tab-business-description") },
-        { id: "tax", label: t("settings-tab-tax"), icon: Landmark, description: t("settings-tab-tax-description") },
+        { id: "business", label: t("settings-tab-business"), icon: Building2 },
+        { id: "tax", label: t("settings-tab-tax"), icon: Landmark },
       ],
     },
     {
       label: t("settings-group-invoices"),
       tabs: [
-        { id: "invoicing", label: t("settings-tab-invoicing"), icon: Hash, description: t("settings-tab-invoicing-description") },
-        { id: "appearance", label: t("settings-tab-appearance"), icon: Palette, description: t("settings-tab-appearance-description") },
-        { id: "legal", label: t("settings-tab-legal"), icon: Scale, description: t("settings-tab-legal-description") },
-        { id: "email", label: t("settings-tab-email"), icon: Mail, description: t("settings-tab-email-description") },
+        { id: "invoicing", label: t("settings-tab-invoicing"), icon: Hash },
+        { id: "appearance", label: t("settings-tab-appearance"), icon: Palette },
+        { id: "legal", label: t("settings-tab-legal"), icon: Scale, hint: t("settings-mentions-notice") },
+        { id: "email", label: t("settings-tab-email"), icon: Mail },
       ],
     },
     {
       label: t("settings-group-workspace"),
       tabs: [
-        { id: "agents", label: t("settings-tab-agents"), icon: Bot, description: t("settings-tab-agents-description") },
-        { id: "security", label: t("settings-tab-security"), icon: Shield, description: t("settings-tab-security-description") },
+        { id: "agents", label: t("settings-tab-agents"), icon: Bot },
+        { id: "security", label: t("settings-tab-security"), icon: Shield },
       ],
     },
   ];
@@ -144,12 +145,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         />
 
         <div className="@container min-w-0 max-w-[880px] flex-1">
-          <header className="flex items-start gap-3 pb-6">
-            <IconTile icon={Icon} size="lg" />
-            <div>
-              <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{current.label}</h2>
-              <p className="text-control text-muted-foreground">{current.description}</p>
-            </div>
+          <header className="flex items-center gap-2.5 pb-6">
+            <Icon className="size-4 text-muted-foreground" aria-hidden />
+            <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{current.label}</h2>
+            <HintIcon hint={current.hint} />
           </header>
           {welcome && tab === "business" && (
             <Alert className="mb-8" variant="info">
@@ -241,15 +240,7 @@ async function TaxTab() {
       )}
       <FormSection
         title={t("settings-regime")}
-        description={
-          <>
-            {t("settings-regime-before-link")}{" "}
-            <TextLink href="/revenue" variant="brand" className="inline">
-              {t("settings-regime-link")}
-            </TextLink>{" "}
-            {t("settings-regime-after-link")}
-          </>
-        }
+        description={t("settings-regime-description")}
       >
         <ActionForm action={saveBusinessSectionAction.bind(null, "tax")} success={t("settings-tax-saved")} className="flex flex-col gap-4">
           <Grid>
@@ -259,7 +250,7 @@ async function TaxTab() {
           <CheckboxField name="vatFranchise" defaultChecked={p?.vatFranchise ?? true} label={t("settings-vat-franchise")} hint={t("settings-vat-franchise.hint")} />
           <CheckboxField name="versementLiberatoire" defaultChecked={p?.versementLiberatoire ?? false} label={t("settings-versement-liberatoire")} hint={t("settings-versement-liberatoire.hint")} />
           <div>
-            <SubmitButton variant="secondary">{t("settings-save-regime")}</SubmitButton>
+            <SubmitButton variant="secondary">{t("action-save")}</SubmitButton>
           </div>
         </ActionForm>
       </FormSection>
@@ -302,7 +293,7 @@ async function TaxTab() {
               ))}
             </ul>
             <div>
-              <SubmitButton variant="secondary">{t("settings-save-rates")}</SubmitButton>
+              <SubmitButton variant="secondary">{t("action-save")}</SubmitButton>
             </div>
           </ActionForm>
         </FormSection>
@@ -324,10 +315,10 @@ async function InvoicingTab() {
           <FormSection
             key={s.id}
             title={s.kind === "invoice" ? t("settings-invoice-numbers") : t("settings-credit-note-numbers")}
-            description={
-              <>
+            aside={
+              <p className="text-small text-muted-foreground">
                 {t("settings-next-number")} <span className="num font-medium text-foreground">{formatNumber(s.template, next, today)}</span>
-              </>
+              </p>
             }
           >
             <ActionForm action={saveSeriesAction} success={t("settings-numbering-saved")} className="flex flex-col gap-4">
@@ -410,7 +401,6 @@ async function LegalTab() {
   const [prefs, { t }] = await Promise.all([getPreferences(db()), getI18n()]);
   return (
     <ActionForm action={saveMentionsAction} success={t("settings-mentions-saved")} className="flex flex-col">
-      <Alert className="mb-6">{t("settings-mentions-notice")}</Alert>
       {prefs.legalMentions.map((m) => (
         <FormSection
           key={m.id}
@@ -453,142 +443,66 @@ async function EmailTab() {
     seller: { name: profile?.tradeName ?? profile?.legalName ?? t("settings-email-sample-seller") },
   };
   return (
-    <ActionForm action={saveEmailTemplateAction} success={t("settings-email-saved")} className="flex flex-col gap-5">
-      <EmailTemplateEditor subject={prefs.emailSubjectTemplate} body={prefs.emailBodyTemplate} sample={sample} />
-      <div>
+    <ActionForm action={saveEmailTemplateAction} success={t("settings-email-saved")} className="flex flex-col">
+      <FormSection title={t("settings-email-template")} description={t("settings-email-template-description")}>
+        <EmailTemplateEditor subject={prefs.emailSubjectTemplate} body={prefs.emailBodyTemplate} sample={sample} />
+      </FormSection>
+      <ActionBar>
         <SubmitButton>{t("settings-save-template")}</SubmitButton>
-      </div>
+      </ActionBar>
     </ActionForm>
   );
 }
 
 async function AgentsTab() {
-  const [tokens, apps, prefs, { t, locale }] = await Promise.all([listApiTokens(db()), connectedClients(), getPreferences(db()), getI18n()]);
+  const [tokens, apps, prefs, h, { t, locale }] = await Promise.all([listApiTokens(db()), connectedClients(), getPreferences(db()), headers(), getI18n()]);
   const day = (at: Date) => formatInstantDate(at, prefs.timezone, locale);
-  const h = await headers();
   const origin = env().APP_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const mcpUrl = `${origin.replace(/\/+$/, "")}/api/mcp`;
   const ai = assistantConfig();
-  const tr = t; // `t` names each token in the lists below.
-  const activeApps = apps.filter((a) => a.activeTokens > 0);
-  const inactiveApps = apps.filter((a) => a.activeTokens === 0);
-  const activeTokens = tokens.filter((t) => !t.revokedAt);
-  const revokedTokens = tokens.filter((t) => t.revokedAt);
+  /** Apps still signed in and live tokens first; the rest folded away. */
+  const rows = (current: boolean) => [
+    ...apps.filter((a) => a.activeTokens > 0 === current).map((a) => <AppRow key={a.id} app={a} t={t} day={day} />),
+    ...tokens.filter((tok) => !tok.revokedAt === current).map((tok) => <TokenRow key={tok.id} token={tok} t={t} day={day} />),
+  ];
+  const [active, past] = [rows(true), rows(false)];
   return (
     <div className="flex flex-col">
-      <FormSection
-        title={t("settings-connect")}
-        description={t("settings-connect-description")}
-      >
-        <div className="flex items-center gap-2 rounded-xl bg-muted py-1.5 pl-3 pr-1.5">
-          <Sparkles className="size-4 shrink-0 text-muted-foreground" />
-          <code className="min-w-0 flex-1 truncate font-mono text-small">{mcpUrl}</code>
-          <CopyIconButton value={mcpUrl} label={t("settings-copy-mcp-url")} />
-        </div>
-        <ul className={cn(boxClass, "flex flex-col divide-y")}>
-          <Method icon={Plug} title={t("settings-method-oauth")}>
-            {t("settings-method-oauth-description")}
-          </Method>
-          <Method icon={Terminal} title={t("settings-method-claude-code")}>
-            <span className="mt-1 flex items-center gap-1 rounded-md bg-muted py-1 pl-2 pr-1">
-              <code className="min-w-0 flex-1 truncate font-mono text-caption">claude mcp add --transport http {BRAND.slug} {mcpUrl}</code>
-              <CopyIconButton value={`claude mcp add --transport http ${BRAND.slug} ${mcpUrl}`} label={t("settings-copy-command")} />
-            </span>
-          </Method>
-          <Method icon={KeyRound} title={t("settings-method-token")}>
-            {t("settings-method-token-description")} <code className="font-mono text-caption">Authorization: Bearer …</code>
-          </Method>
-        </ul>
+      <FormSection title={t("settings-connect")} description={t("settings-connect-description")}>
+        <McpConnect url={mcpUrl} app={BRAND.name} slug={BRAND.slug} />
       </FormSection>
 
-      <FormSection title={t("settings-apps")} description={t("settings-apps-description")}>
-        {apps.length === 0 ? (
-          <ListEmpty className="py-6">{t("settings-apps-empty")}</ListEmpty>
+      <FormSection title={t("settings-access")} description={t("settings-access-description")} aside={<TokenDialog />}>
+        {active.length === 0 ? (
+          <ListEmpty className="py-6">{t("settings-access-empty")}</ListEmpty>
         ) : (
-          <>
-            {activeApps.length > 0 ? (
-              <Expandable className={boxClass} listClassName="divide-y" searchKeys={activeApps.map((a) => a.name)} noun={[t("settings-noun-app-one"), t("settings-noun-app-other")]}>
-                {activeApps.map((a) => (
-                  <AppRow key={a.id} app={a} t={t} day={day} />
-                ))}
-              </Expandable>
-            ) : (
-              <p className="text-control text-muted-foreground">{t("settings-apps-none-signed-in")}</p>
-            )}
-            {inactiveApps.length > 0 && (
-              <Folded label={t("settings-apps-inactive", { count: inactiveApps.length })}>
-                <Expandable listClassName="divide-y" searchKeys={inactiveApps.map((a) => a.name)} noun={[t("settings-noun-app-one"), t("settings-noun-app-other")]}>
-                  {inactiveApps.map((a) => (
-                    <AppRow key={a.id} app={a} t={t} day={day} />
-                  ))}
-                </Expandable>
-              </Folded>
-            )}
-          </>
-        )}
-      </FormSection>
-
-      <FormSection
-        title={t("settings-tokens")}
-        description={
-          <>
-            {t("settings-tokens-description")} (
-            <TextLink variant="brand" className="inline" href="/api/v1/openapi.json">
-              {t("settings-tokens-openapi")}
-            </TextLink>
-            ).
-          </>
-        }
-      >
-        {activeTokens.length > 0 && (
-          <Expandable className={boxClass} listClassName="divide-y" searchKeys={activeTokens.map((t) => `${t.name} ${t.prefix} ${t.scopes.join("")}`)} noun={[t("settings-noun-token-one"), t("settings-noun-token-other")]}>
-            {activeTokens.map((t) => (
-              <TokenRow key={t.id} token={t} tr={tr} day={day} />
-            ))}
+          <Expandable className={boxClass} listClassName="divide-y">
+            {active}
           </Expandable>
         )}
-        {revokedTokens.length > 0 && (
-          <Folded label={t("settings-tokens-revoked", { count: revokedTokens.length })}>
-            <Expandable listClassName="divide-y" searchKeys={revokedTokens.map((t) => `${t.name} ${t.prefix}`)} noun={[t("settings-noun-token-one"), t("settings-noun-token-other")]}>
-              {revokedTokens.map((t) => (
-                <TokenRow key={t.id} token={t} tr={tr} day={day} />
-              ))}
-            </Expandable>
+        {past.length > 0 && (
+          <Folded label={t("settings-access-past", { count: past.length })}>
+            <Expandable listClassName="divide-y">{past}</Expandable>
           </Folded>
         )}
-        <div className={cn(boxClass, "p-4")}>
-          <p className="mb-3 text-control font-medium">{t("settings-token-new")}</p>
-          <TokenCreator />
-        </div>
       </FormSection>
 
-      <FormSection
-        title={t("settings-assistant")}
-        description={t("settings-assistant-description")}
-      >
-        <DescriptionList
-          items={[
-            [t("settings-assistant-status"), ai.enabled ? <Badge variant="ok" dot>{t("settings-assistant-ready")}</Badge> : <Badge variant="warn" dot>{t("settings-assistant-not-configured", { variable: "AI_API_KEY" })}</Badge>],
-            [t("settings-assistant-provider"), <code key="p" className="font-mono text-meta">{ai.baseUrl}</code>],
-            [t("settings-assistant-model"), <code key="m" className="font-mono text-meta">{ai.model}</code>],
-          ]}
-        />
+      <FormSection title={t("settings-assistant")} description={t("settings-assistant-description")}>
+        <ul className={cn(boxClass, "divide-y")}>
+          <ListRow
+            lead={<IconTile icon={Bot} size="sm" />}
+            title={t("settings-assistant-status")}
+            action={ai.enabled ? <Badge variant="ok" dot>{t("settings-assistant-ready")}</Badge> : <Badge variant="warn" dot>{t("settings-assistant-not-configured", { variable: "AI_API_KEY" })}</Badge>}
+          />
+          <ListRow lead={<IconTile icon={Server} size="sm" />} title={t("settings-assistant-provider")} action={<code className="min-w-0 truncate font-mono text-caption text-soft-foreground">{ai.baseUrl}</code>} />
+          <ListRow lead={<IconTile icon={Cpu} size="sm" />} title={t("settings-assistant-model")} action={<code className="min-w-0 truncate font-mono text-caption text-soft-foreground">{ai.model}</code>} />
+        </ul>
       </FormSection>
     </div>
   );
 }
 
-function Method({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: React.ReactNode }) {
-  return (
-    <li className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-3.5 px-4 py-3">
-      <IconTile icon={Icon} className="row-span-2" />
-      <p className="text-control font-medium">{title}</p>
-      <div className="min-w-0 text-small leading-relaxed text-muted-foreground">{children}</div>
-    </li>
-  );
-}
-
-/** Secondary items (revoked, inactive) kept out of the way but one click away. */
+/** Secondary items (revoked, signed out) kept out of the way but one click away. */
 function Folded({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <Collapsible className={cn(boxClass, "group")}>
@@ -601,41 +515,40 @@ function Folded({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+/** An app signed in through OAuth: its mark when we know it, what it may do, when it last came. */
 function AppRow({ app: a, t, day }: { app: Awaited<ReturnType<typeof connectedClients>>[number]; t: Translate; day: (at: Date) => string }) {
+  const vendor = vendorOf(a.name);
+  const active = a.activeTokens > 0;
   return (
-    <li className="flex items-center gap-3.5 px-4 py-3">
-      <IconTile icon={Plug} />
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-control font-medium">
-          <span className="truncate">{a.name}</span>
-          {a.activeTokens > 0 ? <Badge variant="ok" dot>{t("settings-app-connected")}</Badge> : <Badge>{t("settings-app-not-signed-in")}</Badge>}
-        </p>
-        <p className="truncate text-meta text-muted-foreground">
-          {(a.scopes ?? []).map((s) => scopeLabel(t, s)).join(", ") || t("settings-app-no-access")} · {a.lastUsedAt ? t("settings-last-used", { date: day(a.lastUsedAt) }) : t("settings-never-used")}
-          {a.redirectUris[0] ? ` · ${safeHost(a.redirectUris[0])}` : ""}
-        </p>
-      </div>
-      <AppDisconnect id={a.id} name={a.name} />
-    </li>
+    <ListRow
+      dim={!active}
+      lead={<IconTile size="sm">{vendor ? <VendorLogo vendor={vendor} /> : <Plug />}</IconTile>}
+      title={a.name}
+      hint={a.redirectUris[0] ? safeHost(a.redirectUris[0]) || undefined : undefined}
+      detail={(a.scopes ?? []).map((s) => scopeLabel(t, s)).join(", ") || t("settings-app-no-access")}
+      meta={a.lastUsedAt ? t("settings-last-used", { date: day(a.lastUsedAt) }) : t("settings-never-used")}
+      action={active ? <AppDisconnect id={a.id} name={a.name} /> : <span className="text-small text-faint">{t("settings-app-not-signed-in")}</span>}
+    />
   );
 }
 
-function TokenRow({ token: t, tr, day }: { token: Awaited<ReturnType<typeof listApiTokens>>[number]; tr: Translate; day: (at: Date) => string }) {
+/** An API token: its name and prefix, what it may do, when it was last used. */
+function TokenRow({ token: tok, t, day }: { token: Awaited<ReturnType<typeof listApiTokens>>[number]; t: Translate; day: (at: Date) => string }) {
   return (
-    <li className={cn("flex items-center gap-3.5 px-4 py-3", t.revokedAt && "opacity-60")}>
-      <IconTile icon={KeyRound} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-control font-medium">
-          {t.name} <span className="font-mono text-caption text-muted-foreground">{t.prefix}…</span>
-        </p>
-        <p className="truncate text-meta text-muted-foreground">
-          {t.scopes.map((s) => scopeLabel(tr, s)).join(", ")} · {tr("settings-created", { date: day(t.createdAt) })}
-          {" · "}
-          {t.revokedAt ? tr("settings-revoked", { date: day(t.revokedAt) }) : t.lastUsedAt ? tr("settings-last-used", { date: day(t.lastUsedAt) }) : tr("settings-never-used")}
-        </p>
-      </div>
-      {!t.revokedAt && <TokenRevoke id={t.id} />}
-    </li>
+    <ListRow
+      dim={Boolean(tok.revokedAt)}
+      lead={<IconTile icon={KeyRound} size="sm" />}
+      title={tok.name}
+      hint={t("settings-created", { date: day(tok.createdAt) })}
+      detail={
+        <>
+          <span className="shrink-0 font-mono text-caption">{tok.prefix}…</span>
+          <span className="truncate">{tok.scopes.map((s) => scopeLabel(t, s)).join(", ")}</span>
+        </>
+      }
+      meta={tok.revokedAt ? t("settings-revoked", { date: day(tok.revokedAt) }) : tok.lastUsedAt ? t("settings-last-used", { date: day(tok.lastUsedAt) }) : t("settings-never-used")}
+      action={!tok.revokedAt && <TokenRevoke id={tok.id} />}
+    />
   );
 }
 
@@ -656,9 +569,11 @@ async function SecurityTab() {
   return (
     <div className="flex flex-col">
       <FormSection title={t("settings-password")} description={t("settings-password-description", { email: user.email })}>
-        <ActionForm action={changePasswordAction} success={t("settings-password-changed")} resetOnSuccess className="flex max-w-sm flex-col gap-4">
-          <TextField name="current" type="password" label={t("settings-password-current")} autoComplete="current-password" required />
-          <TextField name="next" type="password" label={t("settings-password-new")} autoComplete="new-password" minLength={12} required hint={t("settings-password-new.hint", { min: 12 })} />
+        <ActionForm action={changePasswordAction} success={t("settings-password-changed")} resetOnSuccess className="flex flex-col gap-4">
+          <Grid>
+            <TextField name="current" type="password" label={t("settings-password-current")} autoComplete="current-password" required />
+            <TextField name="next" type="password" label={t("settings-password-new")} autoComplete="new-password" minLength={12} required hint={t("settings-password-new.hint", { min: 12 })} />
+          </Grid>
           <CheckboxField name="revokeAgents" label={t("settings-password-revoke-agents")} />
           <div>
             <SubmitButton variant="secondary">{t("settings-password-change")}</SubmitButton>
@@ -673,18 +588,14 @@ async function SecurityTab() {
       >
         <Expandable className={boxClass} listClassName="divide-y" searchKeys={sessionsSorted.map((s) => describeAgent(t, s.userAgent))} noun={[t("settings-noun-session-one"), t("settings-noun-session-other")]}>
           {sessionsSorted.map((s) => (
-            <li key={s.id} className="flex items-center gap-3.5 px-4 py-3">
-              <IconTile icon={/iPhone|Android|iPad/.test(s.userAgent ?? "") ? Smartphone : Monitor} />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 truncate text-control font-medium">
-                  {describeAgent(t, s.userAgent)} {s.id === current && <Badge variant="info">{t("settings-session-current")}</Badge>}
-                </p>
-                <p className="truncate text-meta text-muted-foreground">
-                  {t("settings-session-times", { active: time.format(s.lastSeenAt), expires: formatInstantDate(s.expiresAt, prefs.timezone, locale) })}
-                </p>
-              </div>
-              {s.id !== current && <SessionRevoke id={s.id} />}
-            </li>
+            <ListRow
+              key={s.id}
+              lead={<IconTile icon={/iPhone|Android|iPad/.test(s.userAgent ?? "") ? Smartphone : Monitor} size="sm" />}
+              title={describeAgent(t, s.userAgent)}
+              hint={t("settings-session-expires", { date: formatInstantDate(s.expiresAt, prefs.timezone, locale) })}
+              meta={t("settings-session-active", { date: time.format(s.lastSeenAt) })}
+              action={s.id === current ? <Badge variant="info">{t("settings-session-current")}</Badge> : <SessionRevoke id={s.id} />}
+            />
           ))}
         </Expandable>
       </FormSection>
@@ -693,7 +604,7 @@ async function SecurityTab() {
         title={t("settings-activity-log")}
         description={t("settings-activity-log-description")}
         aside={
-          <Link href="/settings/activity" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          <Link href="/settings/activity" className={buttonVariants({ variant: "secondary", size: "xs" })}>
             {t("settings-activity-full-log")} <span className="num text-faint">{log.total}</span>
           </Link>
         }

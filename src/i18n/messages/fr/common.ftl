@@ -18,6 +18,7 @@ due-late = { $days ->
 # Actions simples, telles que les boutons les disent.
 action-save = Enregistrer
 action-cancel = Annuler
+action-undo = Annuler
 action-close = Fermer
 action-edit = Modifier
 action-open = Ouvrir

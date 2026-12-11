@@ -7,7 +7,7 @@ import { buildTimeInvoice, type BillableEntry, type TimeInvoice } from "@/core/t
 import { contractOn, periodBounds } from "@/core/time/contracts";
 import { addDays } from "@/core/dates";
 import { entryDay, entrySeconds } from "@/core/time/entries";
-import type { Db } from "../../db/client";
+import type { Db, DbOrTx } from "../../db/client";
 import { invoices, timeEntries } from "../../db/schema";
 import { NotFoundError, UserError } from "../../errors";
 import type { InvoiceFromTimeInput } from "../../validation";
@@ -19,11 +19,10 @@ import { contractTerms, listContracts } from "./contracts";
 import { entriesOnDays } from "./reports";
 
 /**
- * Drafts the invoice of a client's unbilled, finished, billable sessions between two days: one line
- * per project and rate, contract volumes applied, the sessions reserved by the draft (deleting the
- * draft releases them). Returns what was billed, left out or needs a decision.
+ * What the invoice of a client's unbilled, finished, billable sessions between two days would hold:
+ * one line per project and rate, contract volumes applied. Nothing is written.
  */
-export async function invoiceFromTime(db: Db, actor: Actor, input: InvoiceFromTimeInput): Promise<{ invoice: Invoice; report: Omit<TimeInvoice, "lines"> }> {
+export async function planTimeInvoice(db: DbOrTx, input: InvoiceFromTimeInput) {
   if (input.to < input.from) throw new UserError("errors-period-order", { fields: { to: "errors-period-order" } });
   const [client, prefs, contractRows] = await Promise.all([getClient(db, input.clientId), getPreferences(db), listContracts(db, { clientId: input.clientId })]);
   const contracts = contractRows.map(contractTerms);
@@ -70,7 +69,15 @@ export async function invoiceFromTime(db: Db, actor: Actor, input: InvoiceFromTi
     overLimit: input.overLimit,
   });
   if (lines.length === 0) throw new UserError("errors-time-nothing-to-invoice");
+  return { client, lines, report };
+}
 
+/**
+ * Drafts that invoice, the sessions reserved by the draft (deleting the draft releases them).
+ * Returns what was billed, left out or needs a decision.
+ */
+export async function invoiceFromTime(db: Db, actor: Actor, input: InvoiceFromTimeInput): Promise<{ invoice: Invoice; report: Omit<TimeInvoice, "lines"> }> {
+  const { client, lines, report } = await planTimeInvoice(db, input);
   const defaults = await newDraftDefaults(db, client.id);
   const issueDate = input.issueDate ?? defaults.issueDate;
   const invoice = await createDraft(db, actor, {

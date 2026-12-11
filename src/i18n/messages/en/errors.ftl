@@ -57,8 +57,6 @@ errors-send-before-issue = Issue the invoice before marking it as sent.
 errors-password-too-short = Use at least 12 characters.
 errors-password-too-long = Use at most 256 characters.
 errors-file-too-large = File too large (max { $mb } MB)
-errors-timeit-empty = The file is empty.
-errors-timeit-columns = This doesn't look like a Timeit CSV export (missing columns).
 
 # Form validation.
 errors-required = Required
@@ -94,6 +92,7 @@ errors-contract-project-client = This project belongs to another client.
 errors-contract-starts-before = The current terms start on { $date }: new terms must start after that.
 errors-contract-not-found = Contract not found
 errors-contract-end-before-start = A contract can't end before it starts.
+errors-time-future = A session can’t be in the future.
 errors-time-order = The end must be after the start.
 errors-time-entry-not-found = Session not found
 errors-time-version-conflict = This session changed elsewhere (now version { $version }). Reload it and try again.
@@ -104,3 +103,4 @@ errors-time-attach-invoice-only = Sessions can only be linked to an invoice, not
 errors-time-attach-unavailable = Some sessions are already invoiced, running, deleted or unknown.
 errors-time-if-match = If-Match must be the version you edited, e.g. "3".
 errors-time-length-required = Give the session's end or its length in hours.
+errors-website = Enter a web address, like acme.com.

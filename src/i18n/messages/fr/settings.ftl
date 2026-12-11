@@ -10,21 +10,13 @@ settings-group-business = Entreprise
 settings-group-invoices = Factures
 settings-group-workspace = Espace de travail
 settings-tab-business = Profil
-settings-tab-business-description = Qui vous êtes, où vous êtes établi et où vos clients vous paient. Imprimé sur chaque facture.
 settings-tab-tax = Statut fiscal
-settings-tab-tax-description = Votre régime détermine les seuils, les déclarations et les estimations de cotisations qui s’appliquent.
 settings-tab-invoicing = Numérotation
-settings-tab-invoicing-description = Numéros des factures et des avoirs, et valeurs par défaut des nouvelles factures.
 settings-tab-appearance = Apparence
-settings-tab-appearance-description = Logo, couleur d’accent et sections facultatives du PDF.
 settings-tab-legal = Mentions légales
-settings-tab-legal-description = Mentions obligatoires, imprimées selon le régime de TVA de chaque facture.
 settings-tab-email = E-mail
-settings-tab-email-description = Le message préparé quand vous envoyez une facture. Chaque client peut avoir le sien.
 settings-tab-agents = Agents et API
-settings-tab-agents-description = Connectez des applications d’IA via MCP, créez des jetons d’API, configurez l’assistant.
 settings-tab-security = Sécurité
-settings-tab-security-description = Mot de passe, appareils connectés et journal d’activité.
 
 settings-welcome-title = Bienvenue
 settings-welcome-description = Commencez par les informations de votre entreprise et votre compte bancaire : ils figurent sur chaque facture.
@@ -77,17 +69,13 @@ settings-profile-saved = Informations de l’entreprise enregistrées
 ## Statut fiscal
 
 settings-regime = Régime
-# Autour du lien vers les seuils : « Détermine les [seuils légaux] et les déclarations à faire. »
-settings-regime-before-link = Détermine les
-settings-regime-link = seuils légaux
-settings-regime-after-link = et les déclarations à faire.
+settings-regime-description = Détermine les seuils légaux et les déclarations à faire.
 settings-tax-status = Régime fiscal
 settings-activity-kind = Activité principale
 settings-vat-franchise = Franchise en base de TVA
     .hint = Aucune TVA française n’est facturée ; les factures en France portent la mention de l’art. 293 B.
 settings-versement-liberatoire = Versement libératoire
     .hint = L’impôt sur le revenu est payé avec vos cotisations URSSAF. Micro-entreprise uniquement.
-settings-save-regime = Enregistrer le régime
 settings-tax-saved = Statut fiscal enregistré
 settings-declarations = Déclarations
 settings-declarations-description = À quelle fréquence vous déclarez, et comment les échéances sont calculées.
@@ -101,7 +89,6 @@ settings-rates = Taux de cotisations
 settings-rates-description = Servent à estimer ce que l’URSSAF vous demandera sur les sommes encaissées. L’URSSAF calcule le montant réel.
 # Taux de cotisations par défaut, par id (src/core/compliance/urssaf.ts).
 settings-rate-input = Taux : { $label }
-settings-save-rates = Enregistrer les taux
 settings-rates-saved = Taux enregistrés
 
 ## Numérotation
@@ -179,30 +166,40 @@ settings-email-preview-sample = Aperçu avec une facture d’exemple · { $clien
 # Le nom du vendeur dans l’aperçu tant que le profil n’en a pas.
 settings-email-sample-seller = Vous
 settings-save-template = Enregistrer le modèle
+settings-email-template = Message par défaut
+settings-email-template-description = Le message préparé quand vous envoyez une facture. Un client peut avoir le sien, dans son onglet Facturation.
 settings-email-saved = Modèle d’e-mail enregistré
 
 ## Agents et API
 
+settings-connect-description = Un seul point d’accès MCP pour toutes vos applications d’IA. Chacune n’obtient que les autorisations que vous accordez en vous connectant.
+settings-connect-pick = Application d’IA
+settings-client-other = Autre
+settings-copy-config = Copier la configuration
+settings-open-in = Ajouter à { $app }
+settings-step-approve = Connectez-vous à { $app } dans la fenêtre qui s’ouvre et choisissez ce que l’application peut faire.
+settings-step-paste-url = Collez l’URL MCP et ajoutez le connecteur.
+settings-step-claude-1 = Dans Claude (web ou bureau), ouvrez Paramètres → Connecteurs et choisissez Ajouter un connecteur personnalisé.
+settings-step-chatgpt-1 = Dans ChatGPT, ouvrez Paramètres → Applications et connecteurs → Paramètres avancés et activez le mode développeur.
+settings-step-chatgpt-2 = Choisissez Créer, collez l’URL MCP et sélectionnez OAuth comme authentification.
+settings-step-run-command = Lancez cette commande dans votre terminal.
+settings-step-claude-code-2 = Dans Claude Code, tapez /mcp, choisissez { $app } et connectez-vous.
+settings-step-cursor-1 = Ajoutez-le en un clic, ou collez ceci dans ~/.cursor/mcp.json.
+settings-step-vscode-1 = Ajoutez-le en un clic, ou lancez cette commande.
+settings-step-lechat-1 = Dans Le Chat, ouvrez Intelligence → Connecteurs, choisissez Ajouter un connecteur, puis Connecteur MCP personnalisé.
+settings-step-other-1 = Créez un jeton avec le bouton Nouveau jeton ci-dessous.
+settings-step-other-2 = Envoyez-le dans un en-tête Authorization: Bearer avec chaque requête vers cette URL.
+settings-step-other-3 = L’API REST est décrite dans
+settings-access = Accès
+settings-access-description = Les applications connectées via OAuth et les jetons d’API. Déconnecter ou révoquer coupe l’accès immédiatement.
+settings-access-empty = Aucune application ni aucun jeton n’a accès pour l’instant.
+settings-access-past = { $count ->
+    [one] 1 révoqué ou déconnecté
+   *[other] { $count } révoqués ou déconnectés
+}
 settings-connect = Connecter une application d’IA
-settings-connect-description = Un seul point d’accès MCP pour Claude, ChatGPT, Cursor ou tout client MCP. Chaque application n’obtient que les autorisations que vous accordez.
 settings-copy-mcp-url = Copier l’URL MCP
 settings-copy-command = Copier la commande
-settings-method-oauth = Claude, ChatGPT et applications OAuth
-settings-method-oauth-description = Ajoutez un connecteur personnalisé avec cette URL. Vous vous connectez ici et choisissez ce que l’application peut faire.
-settings-method-claude-code = Claude Code
-settings-method-token = Scripts et autres clients
-settings-method-token-description = Créez un jeton ci-dessous et envoyez-le sous la forme
-settings-apps = Applications connectées
-settings-apps-description = Les applications que vous avez approuvées via OAuth. En déconnecter une coupe son accès immédiatement.
-settings-apps-empty = Aucune application connectée pour l’instant.
-settings-apps-none-signed-in = Aucune application n’est connectée en ce moment.
-settings-apps-inactive = { $count ->
-    [one] { $count } application enregistrée sans accès
-   *[other] { $count } applications enregistrées sans accès
- }
-settings-noun-app-one = application
-settings-noun-app-other = applications
-settings-app-connected = Connectée
 settings-app-not-signed-in = Non connectée
 settings-app-no-access = aucun accès accordé
 settings-last-used = utilisé le { $date }
@@ -213,18 +210,9 @@ settings-app-disconnect = Déconnecter
 settings-app-disconnect-title = Déconnecter { $name } ?
 settings-app-disconnect-description = Ses jetons cessent de fonctionner immédiatement. Elle ne pourra se reconnecter qu’avec votre accord.
 settings-app-disconnected = Application déconnectée
-settings-tokens = Jetons d’API
-settings-tokens-description = Pour les scripts, Timeit et les clients MCP sans OAuth. Valables aussi sur l’API REST
-settings-tokens-openapi = OpenAPI
-settings-tokens-revoked = { $count ->
-    [one] { $count } jeton révoqué
-   *[other] { $count } jetons révoqués
- }
-settings-noun-token-one = jeton
-settings-noun-token-other = jetons
 settings-token-new = Nouveau jeton
 settings-token-name = Nom
-    .placeholder = Timeit sur mon Mac
+    .placeholder = Script de sauvegarde
 settings-token-permissions = Autorisations
 settings-token-create = Créer le jeton
 settings-token-created = Copiez ce jeton maintenant : il ne sera plus affiché.
@@ -259,7 +247,8 @@ settings-sessions-description = { $count ->
 settings-noun-session-one = session
 settings-noun-session-other = sessions
 settings-session-current = Cet appareil
-settings-session-times = Actif le { $active } · expire le { $expires }
+settings-session-expires = Expire le { $date }
+settings-session-active = actif le { $date }
 settings-session-sign-out = Déconnecter
 settings-session-signed-out = Session déconnectée
 settings-sessions-others = Déconnecter les autres sessions

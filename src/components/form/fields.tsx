@@ -1,6 +1,8 @@
 "use client";
 
+import { CircleHelp } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { Hint } from "@/components/app/data/hint";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -9,22 +11,36 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFieldError } from "./action-form";
 
 /**
- * Labelled form controls wired to ActionForm: each shows its hint, or the error the server
- * action returned for its name. Built on the shadcn Field primitives.
+ * Labelled form controls wired to ActionForm. A hint is help, not content: it sits behind a small
+ * icon by the label (and is read to screen readers); the error the server returned for the
+ * field's name shows in full under it. Built on the shadcn Field primitives.
  */
 
 type Base = { name: string; label: ReactNode; hint?: ReactNode; className?: string };
 
 function Messages({ error, hint }: { error?: string; hint?: ReactNode }) {
   if (error) return <FieldError>{error}</FieldError>;
-  return hint ? <FieldDescription>{hint}</FieldDescription> : null;
+  return hint ? <FieldDescription className="sr-only">{hint}</FieldDescription> : null;
+}
+
+/** The hint's icon, after a label. */
+export function HintIcon({ hint }: { hint?: ReactNode }) {
+  if (!hint) return null;
+  return (
+    <Hint hint={hint} focusable={false} className="flex">
+      <CircleHelp className="size-3.5 text-faint" aria-hidden />
+    </Hint>
+  );
 }
 
 /** Label, control and hint/error for controls managed by client state (outside ActionForm field names). */
 export function FormField({ label, hint, error, htmlFor, className, children }: { label: ReactNode; hint?: ReactNode; error?: string; htmlFor?: string; className?: string; children: ReactNode }) {
   return (
     <Field className={className} data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+      <div className="flex items-center gap-1.5">
+        <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+        <HintIcon hint={hint} />
+      </div>
       {children}
       <Messages error={error} hint={hint} />
     </Field>
@@ -60,6 +76,8 @@ export function TextAreaField({ name, label, hint, className, ...props }: Base &
 interface SelectOption {
   value: string;
   label: string;
+  /** A mark before the label (a colour dot, an icon). */
+  icon?: ReactNode;
 }
 
 /** A select from a list of options (shadcn Select). With `name`, it submits with its form. */
@@ -94,6 +112,7 @@ export function SelectInput({
       <SelectContent position="popper" className="max-h-72">
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
+            {o.icon}
             {o.label}
           </SelectItem>
         ))}
@@ -135,11 +154,12 @@ export function CheckboxField({
         onCheckedChange={onCheckedChange ? (v) => onCheckedChange(v === true) : undefined}
         className="mt-px"
       />
-      <FieldContent className="gap-0.5">
+      <FieldContent className="flex-row items-center gap-1.5">
         <FieldLabel htmlFor={`f-${name}`} className="text-control font-normal text-foreground">
           {label}
         </FieldLabel>
-        {hint && <FieldDescription>{hint}</FieldDescription>}
+        <HintIcon hint={hint} />
+        {hint && <FieldDescription className="sr-only">{hint}</FieldDescription>}
       </FieldContent>
     </Field>
   );

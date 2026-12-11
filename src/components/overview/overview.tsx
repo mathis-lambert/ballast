@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { declarationPeriodLabel } from "@/i18n/domain/period";
 import { TextLink } from "@/components/app/navigation/text-link";
-import { CheckCircle2, CircleAlert, CircleDot, Clock3, FileText, Sparkles } from "lucide-react";
+import { CheckCircle2, CircleAlert, CircleDot, Clock3, FileText, Bot } from "lucide-react";
 import { formatDateShort, monthLabel } from "@/core/dates";
-import { formatMoney, formatMoneyCompact } from "@/core/money";
+import { formatMoney, formatMoneyCompact, formatQuantity } from "@/core/money";
 import type { Locale } from "@/i18n/config";
 import { dueLabel } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
@@ -33,8 +33,15 @@ function stepText(t: Translate, locale: Locale, intl: string, m: StepMessage): {
     case "bill":
       return {
         title: t("overview-step-bill", { month: monthLabel(m.month, locale), client: m.client }),
-        detail: t("overview-step-bill-detail", { rate: formatMoneyCompact(m.rate, m.currency, intl), days: m.termsDays }),
-        action: t("overview-action-create"),
+        ...(m.hours
+          ? { detail: t("overview-step-bill-time", { hours: formatQuantity(m.hours, 2, intl) }), action: t("overview-action-invoice-time") }
+          : { detail: t("overview-step-bill-detail", { rate: formatMoneyCompact(m.rate, m.currency, intl), days: m.termsDays }), action: t("overview-action-create") }),
+      };
+    case "budget":
+      return {
+        title: t(m.over ? "overview-step-budget-over" : "overview-step-budget-warn", { client: m.client }),
+        detail: t("overview-step-budget-detail", { used: formatQuantity(m.used, 2, intl), volume: formatQuantity(m.volume, 0, intl), to: formatDateShort(m.to, locale) }),
+        action: t("overview-action-see-time"),
       };
     case "overdue":
       return {
@@ -104,19 +111,18 @@ export async function NextSteps({ steps }: { steps: NextStep[] }) {
   );
 }
 
+/** One thing to do on one line: the whole row opens it, the detail follows the title, the action shows on hover. */
 function StepRow({ step, text, primary }: { step: NextStep; text: { title: string; detail: string; action: string }; primary?: boolean }) {
   const { icon: Icon, className } = STEP_ICON[step.tone];
   return (
-    <div className={cn("flex items-center gap-3.5 px-4 [&:not(:first-child)]:border-t", primary ? "bg-muted/60 py-4" : "py-3")}>
-      <Icon className={cn("size-4 shrink-0", className)} strokeWidth={2} />
-      <div className="min-w-0 flex-1">
-        <p className={cn("line-clamp-2 font-medium text-foreground @xl:truncate", primary ? "text-[14px]" : "text-control")}>{text.title}</p>
-        <p className="line-clamp-2 text-meta text-muted-foreground @xl:truncate">{text.detail}</p>
-      </div>
-      <Link href={step.href} className={buttonVariants({ variant: primary ? "default" : "secondary", size: "sm", className: "shrink-0" })}>
-        {text.action}
-      </Link>
-    </div>
+    <Link href={step.href} className="group flex h-11 items-center gap-3 px-4 transition-colors hover:bg-muted/60 [&:not(:first-child)]:border-t">
+      <Icon className={cn("size-4 shrink-0", className)} strokeWidth={2} aria-hidden />
+      <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
+        <span className={cn("shrink-0 truncate text-control", primary ? "font-semibold text-foreground" : "font-medium text-foreground")}>{text.title}</span>
+        <span className="hidden truncate text-small text-faint @xl:inline">{text.detail}</span>
+      </span>
+      <span className={cn(buttonVariants({ variant: primary ? "secondary" : "ghost", size: "xs" }), "shrink-0", !primary && "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")}>{text.action}</span>
+    </Link>
   );
 }
 
@@ -293,7 +299,7 @@ export async function Activity({ items }: { items: { id: string; at: string; act
       {items.map((a) => (
         <li key={a.id} className="flex items-start gap-2.5 text-small">
           <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", a.agent ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground")}>
-            {a.agent ? <Sparkles className="size-3" /> : <span className="size-1.5 rounded-full bg-current" />}
+            {a.agent ? <Bot className="size-3" /> : <span className="size-1.5 rounded-full bg-current" />}
           </span>
           <span className="min-w-0 flex-1 leading-snug">
             <span className="font-medium text-foreground">{actorText(t, a.actor)}</span> <span className="text-soft-foreground">{eventText(t, a.actor, a.event)}</span>

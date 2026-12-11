@@ -87,10 +87,12 @@ export function formatInstantDate(at: Date, timeZone: string, locale: DateLocale
 }
 
 /** Today's civil date in an IANA time zone. */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
 export function todayIn(timeZone: string, now = new Date()): IsoDate {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
-    .formatToParts(now)
-    .reduce<Record<string, string>>((acc, p) => ({ ...acc, [p.type]: p.value }), {});
+  // One formatter per zone: this runs once per tracked session when reading periods.
+  let f = dayFormats.get(timeZone);
+  if (!f) dayFormats.set(timeZone, (f = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })));
+  const parts = Object.fromEntries(f.formatToParts(now).map((p) => [p.type, p.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
@@ -121,7 +123,7 @@ export function frenchHolidays(year: number): Set<IsoDate> {
 }
 
 /** A working day ("jour ouvrable" in the customs sense excludes Sundays and public holidays). */
-function isWorkingDay(date: IsoDate, options: { excludeSaturday: boolean }): boolean {
+export function isWorkingDay(date: IsoDate, options: { excludeSaturday: boolean }): boolean {
   const dow = dayOfWeek(date);
   if (dow === 0) return false;
   if (options.excludeSaturday && dow === 6) return false;

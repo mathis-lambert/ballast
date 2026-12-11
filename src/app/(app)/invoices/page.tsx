@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Plus, Search } from "lucide-react";
 import { InvoiceList } from "@/components/invoices/invoice-list";
 import { todayIn } from "@/core/dates";
-import { formatMoney, sum } from "@/core/money";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db/client";
 import { listInvoices, type InvoiceListItem } from "@/server/services/invoicing/invoices";
@@ -45,15 +44,9 @@ function filterLabels(t: Translate): Record<FilterId, string> {
   };
 }
 
-function byCurrency(list: InvoiceListItem[], field: "outstanding" | "total", intl: string): string {
-  const map = new Map<string, string[]>();
-  for (const i of list) map.set(i.currency, [...(map.get(i.currency) ?? []), i[field]]);
-  return [...map].map(([c, v]) => formatMoney(sum(v), c, intl)).join(" + ");
-}
-
 export default async function InvoicesPage({ searchParams }: PageProps<"/invoices">) {
   await requireUser();
-  const { t, intl } = await getI18n();
+  const { t } = await getI18n();
   const labels = filterLabels(t);
   const params = await searchParams;
   const filter = FILTERS.find((f) => f.id === params.filter) ?? FILTERS[0]!;
@@ -62,31 +55,12 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const today = todayIn(prefs.timezone);
   const items = all.filter(filter.match);
 
-  const open = all.filter((i) => i.kind === "invoice" && isOpen(i.status));
-  const overdue = open.filter((i) => i.status === "overdue");
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         className="mb-0"
         title={t("invoices-title")}
-        description={
-          <span className="num">
-            {open.length === 0 ? (
-              t("invoices-nothing-awaiting")
-            ) : (
-              <>
-                <span className="font-medium text-foreground">{byCurrency(open, "outstanding", intl)}</span> {t("invoices-awaiting")}
-                {overdue.length > 0 && (
-                  <>
-                    {", "}
-                    <span className="font-medium text-bad">{t("invoices-overdue-amount", { amount: byCurrency(overdue, "outstanding", intl) })}</span>
-                  </>
-                )}
-              </>
-            )}
-          </span>
-        }
         actions={
           <>
             <Button asChild variant="ghost">

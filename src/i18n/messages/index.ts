@@ -16,6 +16,7 @@ import enAuth from "./en/auth.ftl";
 import enThresholds from "./en/thresholds.ftl";
 import enDomain from "./en/domain.ftl";
 import enErrors from "./en/errors.ftl";
+import enTime from "./en/time.ftl";
 import frCommon from "./fr/common.ftl";
 import frShell from "./fr/shell.ftl";
 import frAssistant from "./fr/assistant.ftl";
@@ -29,8 +30,9 @@ import frAuth from "./fr/auth.ftl";
 import frThresholds from "./fr/thresholds.ftl";
 import frDomain from "./fr/domain.ftl";
 import frErrors from "./fr/errors.ftl";
+import frTime from "./fr/time.ftl";
 
 export const MESSAGES: Record<Locale, string[]> = {
-  en: [enCommon, enShell, enAssistant, enOverview, enInvoices, enClients, enRevenue, enCompliance, enSettings, enAuth, enThresholds, enDomain, enErrors],
-  fr: [frCommon, frShell, frAssistant, frOverview, frInvoices, frClients, frRevenue, frCompliance, frSettings, frAuth, frThresholds, frDomain, frErrors],
+  en: [enCommon, enShell, enAssistant, enOverview, enInvoices, enClients, enRevenue, enCompliance, enSettings, enAuth, enThresholds, enDomain, enErrors, enTime],
+  fr: [frCommon, frShell, frAssistant, frOverview, frInvoices, frClients, frRevenue, frCompliance, frSettings, frAuth, frThresholds, frDomain, frErrors, frTime],
 };

@@ -7,6 +7,7 @@ import { getFileMeta } from "@/server/storage";
 import { getInvoiceDetail } from "@/server/services/invoicing/invoices";
 import { getPreferences } from "@/server/services/workspace/settings";
 import { InvoiceEditor } from "../editor/invoice-editor";
+import { timesheetFor } from "@/server/services/time/timesheet";
 import { editorContext, stateFromInvoice } from "../editor/load";
 import { DeleteDraft } from "./client";
 import { IssuedInvoiceView } from "./issued-view";
@@ -26,7 +27,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const { invoice, lines, client } = detail;
 
   if (invoice.state === "draft") {
-    const ctx = await editorContext(db(), client.id);
+    const [ctx, timesheet] = await Promise.all([editorContext(db(), client.id), timesheetFor(db(), invoice.id)]);
     return (
       <>
         <PageHeader
@@ -48,6 +49,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           kind={invoice.kind}
           initial={stateFromInvoice(invoice, lines)}
           creditedInvoice={detail.creditedInvoice?.number ? { number: detail.creditedInvoice.number, issueDate: detail.creditedInvoice.issueDate } : null}
+          timesheet={timesheet.rows.length ? timesheet : null}
           {...ctx}
         />
       </>

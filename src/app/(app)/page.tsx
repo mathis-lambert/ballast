@@ -35,7 +35,7 @@ export default async function OverviewPage() {
         <AskBar />
       </header>
 
-      <div className="grid grid-cols-1 gap-8 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] *:@container">
+      <div className="grid grid-cols-1 items-start gap-8 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] *:@container">
         <Section title={t("overview-section-next-steps")}>
           <NextSteps steps={data.steps} />
         </Section>

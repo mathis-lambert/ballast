@@ -29,6 +29,12 @@ overview-step-setup = Add your business details
 overview-step-setup-detail = Name, SIREN, VAT number and bank account appear on every invoice.
 overview-step-bill = Invoice { $month } for { $client }
 overview-step-bill-detail = { $rate }/h · { $days }-day terms
+overview-step-bill-time = { $hours } h tracked, not invoiced yet
+overview-step-budget-warn = { $client }: the volume is nearly used
+overview-step-budget-over = { $client }: past the agreed volume
+overview-step-budget-detail = { $used } h of { $volume } h until { $to }
+overview-action-invoice-time = Invoice hours
+overview-action-see-time = See time
 overview-step-overdue = { $number } is { $days ->
     [one] { $days } day
    *[other] { $days } days

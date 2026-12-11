@@ -14,7 +14,7 @@ import { UserError } from "@/server/errors";
 import { formBool, formFile, formObject } from "@/server/form-data";
 import { audit } from "@/server/services/workspace/audit";
 import { getPreferences, savePreferences, saveSeries, setLogo, updateBusinessProfile } from "@/server/services/workspace/settings";
-import { ALLOWED_UPLOADS, saveFile, sniffContentType } from "@/server/storage";
+import { imageType, saveFile } from "@/server/storage";
 import { businessInput, decimalString, seriesInput } from "@/server/validation";
 import { TAX_REGIMES, type LegalMention } from "@/core/tax/regimes";
 import { getI18n } from "@/i18n/server";
@@ -74,11 +74,7 @@ export async function uploadLogoAction(form: FormData) {
   return attempt(async () => {
     const file = await formFile(form, "logo", 2 * 1024 * 1024);
     if (!file) throw new UserError("settings-error-logo-missing");
-    const type = sniffContentType(file.data);
-    if (!type || !ALLOWED_UPLOADS.logo!.includes(type)) throw new UserError("settings-error-logo-type");
-    if (type === "image/svg+xml" && /<script|on\w+=|javascript:/i.test(Buffer.from(file.data).toString("utf8"))) {
-      throw new UserError("settings-error-logo-script");
-    }
+    const type = imageType(file.data, "logo");
     const stored = await saveFile(db(), { kind: "logo", filename: file.name, data: file.data, contentType: type });
     await setLogo(db(), actor, stored.id);
   });

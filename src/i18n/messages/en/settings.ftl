@@ -10,21 +10,13 @@ settings-group-business = Business
 settings-group-invoices = Invoices
 settings-group-workspace = Workspace
 settings-tab-business = Profile
-settings-tab-business-description = Who you are, where you are and where clients pay you. Printed on every invoice.
 settings-tab-tax = Tax status
-settings-tab-tax-description = Your regime decides which thresholds, declarations and contribution estimates apply.
 settings-tab-invoicing = Numbering
-settings-tab-invoicing-description = Invoice and credit note numbers, and defaults for new invoices.
 settings-tab-appearance = Appearance
-settings-tab-appearance-description = Logo, accent color and optional sections of the PDF.
 settings-tab-legal = Legal mentions
-settings-tab-legal-description = Mandatory wording, printed according to each invoice’s VAT regime.
 settings-tab-email = Email
-settings-tab-email-description = The message prepared when you send an invoice. Clients can have their own.
 settings-tab-agents = Agents & API
-settings-tab-agents-description = Connect AI apps over MCP, create API tokens, configure the assistant.
 settings-tab-security = Security
-settings-tab-security-description = Password, signed-in devices and the activity log.
 
 settings-welcome-title = Welcome
 settings-welcome-description = Start with your business details and bank account: they appear on every invoice.
@@ -77,17 +69,13 @@ settings-profile-saved = Business details saved
 ## Tax status
 
 settings-regime = Regime
-# Around the link to the thresholds: "Drives the [legal thresholds] and which declarations apply."
-settings-regime-before-link = Drives the
-settings-regime-link = legal thresholds
-settings-regime-after-link = and which declarations apply.
+settings-regime-description = Sets the legal thresholds and the returns you have to file.
 settings-tax-status = Tax regime
 settings-activity-kind = Main activity
 settings-vat-franchise = VAT franchise (franchise en base de TVA)
     .hint = No French VAT is charged; domestic invoices carry the art. 293 B mention.
 settings-versement-liberatoire = Versement libératoire
     .hint = Income tax paid with your URSSAF contributions. Micro-entreprise only.
-settings-save-regime = Save regime
 settings-tax-saved = Tax status saved
 settings-declarations = Declarations
 settings-declarations-description = How often you declare, and how deadlines are counted.
@@ -101,7 +89,6 @@ settings-rates = Contribution rates
 settings-rates-description = Used to estimate what URSSAF will ask on the money you receive. URSSAF computes the real amount.
 # Default contribution rates, by id (src/core/compliance/urssaf.ts).
 settings-rate-input = { $label } rate
-settings-save-rates = Save rates
 settings-rates-saved = Rates saved
 
 ## Numbering
@@ -179,30 +166,41 @@ settings-email-preview-sample = Preview with a sample invoice · { $client }
 # The seller's name in the preview when the profile has none yet.
 settings-email-sample-seller = You
 settings-save-template = Save template
+settings-email-template = Default message
+settings-email-template-description = The message prepared when you send an invoice. A client can have its own, in its billing tab.
 settings-email-saved = Email template saved
 
 ## Agents and API
 
+settings-connect-description = One MCP endpoint for every AI app. Each app only gets the permissions you grant when it signs in.
+settings-connect-pick = AI app
+settings-client-other = Other
+settings-copy-config = Copy the configuration
+settings-open-in = Add to { $app }
+settings-step-approve = Sign in to { $app } in the window that opens and choose what the app may do.
+settings-step-paste-url = Paste the MCP URL and add the connector.
+settings-step-claude-1 = In Claude (web or desktop), open Settings → Connectors and choose Add custom connector.
+settings-step-chatgpt-1 = In ChatGPT, open Settings → Apps & Connectors → Advanced settings and turn on developer mode.
+settings-step-chatgpt-2 = Choose Create, paste the MCP URL and pick OAuth as the authentication.
+settings-step-run-command = Run this command in your terminal.
+settings-step-claude-code-2 = In Claude Code, type /mcp, pick { $app } and sign in.
+settings-step-cursor-1 = Add it in one click, or paste this into ~/.cursor/mcp.json.
+settings-step-vscode-1 = Add it in one click, or run this command.
+settings-step-lechat-1 = In Le Chat, open Intelligence → Connectors, choose Add connector, then Custom MCP connector.
+settings-step-other-1 = Create a token with the New token button below.
+settings-step-other-2 = Send it in an Authorization: Bearer header with every request to this URL.
+settings-step-other-3 = The REST API is described in
+settings-access = Access
+settings-access-description = Apps signed in through OAuth and API tokens. Disconnecting or revoking cuts access at once.
+settings-access-empty = No app or token has access yet.
+settings-access-past = { $count ->
+    [one] 1 revoked or signed out
+   *[other] { $count } revoked or signed out
+}
+
 settings-connect = Connect an AI app
-settings-connect-description = One MCP endpoint for Claude, ChatGPT, Cursor or any MCP client. Each app only gets the permissions you grant.
 settings-copy-mcp-url = Copy MCP URL
 settings-copy-command = Copy command
-settings-method-oauth = Claude, ChatGPT and OAuth apps
-settings-method-oauth-description = Add a custom connector with this URL. You sign in here and choose what the app may do.
-settings-method-claude-code = Claude Code
-settings-method-token = Scripts and other clients
-settings-method-token-description = Create a token below and send it as
-settings-apps = Connected apps
-settings-apps-description = Apps you approved through OAuth. Disconnecting one stops its access immediately.
-settings-apps-empty = No app connected yet.
-settings-apps-none-signed-in = No app is signed in right now.
-settings-apps-inactive = { $count ->
-    [one] { $count } registered app without access
-   *[other] { $count } registered apps without access
- }
-settings-noun-app-one = app
-settings-noun-app-other = apps
-settings-app-connected = Connected
 settings-app-not-signed-in = Not signed in
 settings-app-no-access = no access granted
 settings-last-used = last used { $date }
@@ -213,18 +211,9 @@ settings-app-disconnect = Disconnect
 settings-app-disconnect-title = Disconnect { $name }?
 settings-app-disconnect-description = Its tokens stop working immediately. It can connect again only with your approval.
 settings-app-disconnected = App disconnected
-settings-tokens = API tokens
-settings-tokens-description = For scripts, Timeit and MCP clients without OAuth. Also valid on the REST API
-settings-tokens-openapi = OpenAPI
-settings-tokens-revoked = { $count ->
-    [one] { $count } revoked token
-   *[other] { $count } revoked tokens
- }
-settings-noun-token-one = token
-settings-noun-token-other = tokens
 settings-token-new = New token
 settings-token-name = Name
-    .placeholder = Timeit on my Mac
+    .placeholder = Backup script
 settings-token-permissions = Permissions
 settings-token-create = Create token
 settings-token-created = Copy this token now: it won’t be shown again.
@@ -259,7 +248,8 @@ settings-sessions-description = { $count ->
 settings-noun-session-one = session
 settings-noun-session-other = sessions
 settings-session-current = This device
-settings-session-times = Active { $active } · expires { $expires }
+settings-session-expires = Expires on { $date }
+settings-session-active = active { $date }
 settings-session-sign-out = Sign out
 settings-session-signed-out = Session signed out
 settings-sessions-others = Sign out other sessions

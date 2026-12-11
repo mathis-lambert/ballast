@@ -3,15 +3,6 @@
 
 compliance-title = Tax & Compliance
 compliance-filed = Filed
-compliance-nothing-to-file = Nothing to file right now.
-compliance-to-file = { $count ->
-    [one] { $count } declaration to file
-   *[other] { $count } declarations to file
- }
-compliance-to-check = { $count ->
-    [one] { $count } VAT number to check
-   *[other] { $count } VAT numbers to check
- }
 compliance-obligations = Obligations
 
 # Obligation cards.
@@ -71,8 +62,6 @@ compliance-vat-recent = Recent answers
 compliance-noun-answer = answer
 compliance-noun-answers = answers
 compliance-vat-ref = ref.
-compliance-vat-ref-label = consultation number
-
 # E-invoicing reform.
 compliance-einvoicing-section = Electronic invoicing reform
 compliance-einvoicing-section-description = Calendar published by the DGFiP (FAQ of 1 September 2026). Dates can still move: check impots.gouv.fr.

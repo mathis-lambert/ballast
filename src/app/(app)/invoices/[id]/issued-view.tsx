@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/app/layout/page-header";
 import { isOpen } from "@/core/invoice/status";
-import { Check, Download, ExternalLink } from "lucide-react";
+import { Archive, Check, Download, ExternalLink } from "lucide-react";
+import { Hint } from "@/components/app/data/hint";
 import { StatusBadge } from "@/components/app/data/status-badge";
 import { renderEmailTemplate } from "@/core/document/email";
 import type { InvoiceDocument } from "@/core/document/types";
@@ -17,7 +18,7 @@ import type { StoredFile } from "@/server/storage";
 import { InvoicePreview } from "../editor/invoice-preview";
 import { EmailPanel, InvoiceActions, PaymentForm, PaymentRow } from "./client";
 import { CopyValue } from "@/components/app/actions/copy";
-import { boxClass, panelClass } from "@/components/app/layout/styles";
+import { boxClass } from "@/components/app/layout/styles";
 import { TabNav } from "@/components/app/navigation/tab-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,9 +94,11 @@ export async function IssuedInvoiceView({
           { href: `/invoices/${invoice.id}?view=document`, label: t("invoices-view-document"), active: view === "document" },
         ]}
         trailing={
-          <a href={`/invoices/${invoice.id}/pdf`} target="_blank" rel="noopener" className="flex items-center gap-1.5 text-small text-muted-foreground hover:text-foreground">
-            <ExternalLink className="size-3.5" /> {t("invoices-open-pdf")}
-          </a>
+          <Hint hint={t("invoices-open-pdf")} focusable={false}>
+            <a href={`/invoices/${invoice.id}/pdf`} target="_blank" rel="noopener" aria-label={t("invoices-open-pdf")} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+              <ExternalLink className="size-3.5" />
+            </a>
+          </Hint>
         }
       />
 
@@ -120,12 +123,12 @@ export async function IssuedInvoiceView({
             }
           />
 
-          <aside className="flex min-w-0 flex-col gap-6">
+          <aside className="flex min-w-0 flex-col gap-8 @4xl:sticky-top">
             {!isCredit && (
               <Panel id="payment" title={t("invoices-panel-payment")}>
                 <PaymentSummary paid={detail.paid} total={invoice.total} outstanding={detail.outstanding} currency={invoice.currency} overdue={detail.status === "overdue"} />
                 {detail.payments.length > 0 && (
-                  <ul className="mt-3 divide-y border-t">
+                  <ul className="mt-3 flex flex-col">
                     {detail.payments.map((p) => (
                       <PaymentRow
                         key={p.id}
@@ -271,8 +274,8 @@ async function Timeline({ detail }: { detail: Detail }) {
 
 function Panel({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className={cn(panelClass, "scroll-top")}>
-      <h2 className="mb-4 text-body font-semibold">{title}</h2>
+    <section id={id} className="scroll-top">
+      <h2 className="mb-3 text-small font-medium text-muted-foreground">{title}</h2>
       {children}
     </section>
   );
@@ -282,19 +285,19 @@ async function PaymentSummary({ paid, total, outstanding, currency, overdue }: {
   const { t, intl } = await getI18n();
   const share = Number(total) > 0 ? Math.min(1, Number(paid) / Number(total)) : 0; // display geometry only
   const settled = outstanding === "0.00";
+  const partly = !settled && paid !== "0.00";
   return (
-    <div>
+    <Hint hint={t("invoices-received-of", { paid: formatMoney(paid, currency, intl), total: formatMoney(total, currency, intl) })} focusable={false} className="block">
       <p className="text-meta text-muted-foreground">{settled ? t("invoices-paid-in-full") : t("invoices-outstanding")}</p>
       <p className={cn("num mt-0.5 text-title font-semibold tracking-[-0.02em]", overdue && "text-bad", settled && "text-ok")}>
         {formatMoney(settled ? total : outstanding, currency, intl)}
       </p>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-border">
-        <div className={cn("h-full rounded-full", settled ? "bg-ok" : "bg-primary")} style={{ width: `${share * 100}%` }} />
-      </div>
-      <p className="num mt-1.5 text-meta text-muted-foreground">
-        {t("invoices-received-of", { paid: formatMoney(paid, currency, intl), total: formatMoney(total, currency, intl) })}
-      </p>
-    </div>
+      {partly && (
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-border">
+          <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
+        </div>
+      )}
+    </Hint>
   );
 }
 
@@ -376,9 +379,11 @@ async function InvoiceSheet({ doc, regime, archive }: { doc: InvoiceDocument; re
         </dl>
       </div>
 
-      <footer className="flex flex-col gap-1 border-t bg-muted/50 px-5 py-3 text-meta text-muted-foreground">
-        <p>{vatMention?.text ?? regime}</p>
-        <p className="num">{archive}</p>
+      <footer className="flex items-start gap-3 border-t bg-muted/50 px-5 py-3 text-meta text-muted-foreground">
+        <p className="flex-1">{vatMention?.text ?? regime}</p>
+        <Hint hint={<span className="num">{archive}</span>} className="flex">
+          <Archive className="size-3.5 text-faint" aria-label={archive} />
+        </Hint>
       </footer>
     </article>
   );

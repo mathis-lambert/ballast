@@ -91,3 +91,13 @@ export function CopyButton({ value, label }: { value: string; label?: string }) 
     </Button>
   );
 }
+
+/** Code or a secret on a muted bar, with its copy button: a URL, a command, a config, a token. */
+export function CopyCode({ value, label, multiline = false }: { value: string; label?: string; multiline?: boolean }) {
+  return (
+    <div className={cn("flex w-full gap-1 rounded-md bg-muted py-1 pr-1 pl-2.5", multiline ? "items-start" : "items-center")}>
+      <code className={cn("min-w-0 flex-1 font-mono text-caption text-soft-foreground", multiline ? "overflow-x-auto py-1 whitespace-pre" : "truncate")}>{value}</code>
+      <CopyIconButton value={value} label={label} />
+    </div>
+  );
+}

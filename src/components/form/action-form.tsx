@@ -116,8 +116,11 @@ export function ActionButton<T>({
   variant = "secondary",
   size = "default",
   className,
+  label,
 }: {
   action: () => Promise<ActionResult<T>>;
+  /** For an icon-only button: its name, said to screen readers. */
+  label?: string;
   children: ReactNode;
   confirm?: string | ConfirmOptions;
   success?: string;
@@ -134,6 +137,7 @@ export function ActionButton<T>({
       variant={variant}
       size={size}
       className={className}
+      aria-label={label}
       disabled={pending}
       onClick={async () => {
         if (confirm && !(await ask(typeof confirm === "string" ? { title: confirm } : confirm))) return;

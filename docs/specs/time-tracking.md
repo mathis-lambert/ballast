@@ -14,6 +14,7 @@ Ballast becomes where work time is recorded, not only where it is invoiced. Trac
 | Sign-in | "Sign in with Ballast": the Mac app is an OAuth 2.1 public client (PKCE, private-use redirect scheme) of the user's own Ballast. One account, no external identity provider. |
 | Offline | The Mac app keeps working without the server (timer, edits) and syncs on its own when the connection returns. |
 | Personalisation | Every derived output (timesheet annex, rounding, budgets, suggestions) has a default and a switch. |
+| Working day | Runs from 05:00 to 05:00 in the business time zone (`DAY_START` in `core/time/zone.ts`): a session started after midnight belongs to the evening before, in the calendar, the reports, the budgets, the invoices and the timesheet annex. Clients (Mac, iPhone) use the same rule. |
 | iPhone | Later. The web app becomes an installable PWA first; nothing in the API may assume a single client. |
 
 ## Phase 1 — Domain and API (server)

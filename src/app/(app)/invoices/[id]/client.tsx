@@ -1,5 +1,6 @@
 "use client";
 
+import { Hint } from "@/components/app/data/hint";
 import { Check, ChevronDown, Mail, MoreHorizontal, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -142,20 +143,29 @@ export function PaymentRow({
   payment: { id: string; receivedOn: string; amount: string; amountEur: string | null; source: string | null; fees: string | null; method: string };
 }) {
   const { t } = useI18n();
+  const details = [
+    paymentMethodLabel(t, payment.method),
+    payment.amountEur && `${payment.amountEur} (${payment.source})`,
+    payment.fees && t("invoices-payment-fees-line", { amount: payment.fees }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <li className="flex items-center justify-between gap-3 py-2 text-control">
-      <div className="min-w-0">
-        <p className="num">
-          <span className="font-medium">{payment.amount}</span> <span className="text-muted-foreground">· {payment.receivedOn}</span>
-        </p>
-        <p className="text-meta text-muted-foreground">
-          {paymentMethodLabel(t, payment.method)}
-          {payment.amountEur && ` · ${payment.amountEur} (${payment.source})`}
-          {payment.fees && ` · ${t("invoices-payment-fees-line", { amount: payment.fees })}`}
-        </p>
-      </div>
-      <ActionButton action={() => deletePaymentAction(payment.id)} confirm={{ title: t("invoices-payment-remove-confirm"), description: t("invoices-payment-remove-description"), confirmLabel: t("invoices-payment-remove"), tone: "danger" }} variant="ghost" size="sm" success={t("invoices-payment-removed")}>
-        {t("invoices-payment-remove")}
+    <li className="group flex h-8 items-center gap-2.5 text-control">
+      <Check className="size-3.5 shrink-0 text-ok" strokeWidth={2.5} aria-hidden />
+      <Hint hint={details} className="num min-w-0 flex-1 truncate">
+        <span className="font-medium">{payment.amount}</span> <span className="text-muted-foreground">· {payment.receivedOn}</span>
+      </Hint>
+      <ActionButton
+        action={() => deletePaymentAction(payment.id)}
+        confirm={{ title: t("invoices-payment-remove-confirm"), description: t("invoices-payment-remove-description"), confirmLabel: t("invoices-payment-remove"), tone: "danger" }}
+        variant="ghost"
+        size="icon-sm"
+        label={t("invoices-payment-remove")}
+        className="size-6 text-faint opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+        success={t("invoices-payment-removed")}
+      >
+        <Trash2 />
       </ActionButton>
     </li>
   );
@@ -171,11 +181,11 @@ export function EmailPanel({ id, to, cc, subject, body, sentAt }: { id: string; 
   return (
     <div className="flex flex-col gap-4 text-control">
       {sentAt && (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-ok-soft px-3 py-2 text-ok">
-          <span className="flex items-center gap-2 font-medium">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-ok">
             <Check className="size-3.5" strokeWidth={2.5} /> {t("invoices-sent-on", { date: sentAt })}
           </span>
-          <ActionButton action={() => setSentAction(id, false)} variant="ghost" size="sm" success={t("invoices-marked-not-sent")}>
+          <ActionButton action={() => setSentAction(id, false)} variant="ghost" size="xs" className="text-muted-foreground" success={t("invoices-marked-not-sent")}>
             {t("invoices-undo")}
           </ActionButton>
         </div>

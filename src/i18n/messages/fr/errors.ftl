@@ -57,8 +57,6 @@ errors-send-before-issue = Émettez la facture avant de la marquer comme envoyé
 errors-password-too-short = Utilisez au moins 12 caractères.
 errors-password-too-long = Utilisez au plus 256 caractères.
 errors-file-too-large = Fichier trop volumineux (maximum { $mb } Mo)
-errors-timeit-empty = Le fichier est vide.
-errors-timeit-columns = Ce fichier ne ressemble pas à un export CSV de Timeit (colonnes manquantes).
 
 # Validation des formulaires.
 errors-required = Obligatoire
@@ -94,6 +92,7 @@ errors-contract-project-client = Ce projet appartient à un autre client.
 errors-contract-starts-before = Les conditions actuelles commencent le { $date } : les nouvelles doivent commencer après.
 errors-contract-not-found = Contrat introuvable
 errors-contract-end-before-start = Un contrat ne peut pas se terminer avant de commencer.
+errors-time-future = Une session ne peut pas être dans le futur.
 errors-time-order = La fin doit être après le début.
 errors-time-entry-not-found = Session introuvable
 errors-time-version-conflict = Cette session a été modifiée ailleurs (version { $version }). Rechargez-la et réessayez.
@@ -104,3 +103,4 @@ errors-time-attach-invoice-only = Les sessions ne se rattachent qu’à une fact
 errors-time-attach-unavailable = Certaines sessions sont déjà facturées, en cours, supprimées ou inconnues.
 errors-time-if-match = If-Match doit être la version modifiée, par exemple « 3 ».
 errors-time-length-required = Indiquez la fin de la session ou sa durée en heures.
+errors-website = Indiquez une adresse web, comme acme.com.

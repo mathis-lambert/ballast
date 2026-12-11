@@ -6,6 +6,7 @@ app-description = Facturation, paiements et déclarations auto-hébergés pour l
 nav-main = Navigation principale
 nav-finance = Finances
 nav-overview = Vue d’ensemble
+nav-time = Temps
 nav-invoices = Factures
 nav-clients = Clients
 nav-revenue = Chiffre d’affaires

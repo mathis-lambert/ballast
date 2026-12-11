@@ -16,9 +16,6 @@ invoices-import-title = Record an existing invoice
 invoices-detail-title = Invoice
 
 # Invoice list page.
-invoices-nothing-awaiting = Nothing awaiting payment.
-invoices-awaiting = awaiting payment
-invoices-overdue-amount = { $amount } overdue
 invoices-record-existing = Record existing
 invoices-empty-title = No invoices yet
 invoices-empty-create = Create an invoice
@@ -45,9 +42,6 @@ invoices-line-left = { $amount } left
 invoices-line-credited = Cancelled by credit note
 invoices-draft-number = Draft
 invoices-credit-note = Credit note
-invoices-not-issued = Not issued yet
-invoices-recorded-elsewhere = Recorded from another tool
-invoices-issued-on = Issued { $date }
 invoices-download-pdf = Download PDF
 
 # New invoice and import pages.
@@ -247,26 +241,13 @@ invoices-issue-confirm = { $kind ->
 invoices-issue-confirm-body = to { $client }. It receives the next number in the sequence and becomes final: it can no longer be edited or deleted, only corrected with a credit note. The PDF is archived.
 invoices-preview-title = Invoice preview
 
-# Timeit import (editor).
-invoices-timeit-import = Import from Timeit
-invoices-timeit-description = Billable time grouped by project. Each project becomes a line with its sessions as tasks.
-invoices-timeit-none = No billable sessions in this export.
-invoices-timeit-hours = { $hours } h
-invoices-timeit-sessions = { $count ->
-    [one] { $count } session
-   *[other] { $count } sessions
- }
-invoices-timeit-tracked-in = tracked in { $currency }
-invoices-timeit-replace = Replace the current lines
-invoices-timeit-imported = { $count ->
-    [one] { $count } line imported
-   *[other] { $count } lines imported
- }
-invoices-timeit-add = { $count ->
-    [one] Add { $count } line
-   *[other] Add { $count } lines
- }
 
 # Errors when recording an existing invoice (actions.ts).
 invoices-import-number-required = Enter the invoice number
 invoices-import-original-not-pdf = The original must be a PDF.
+
+invoices-editor-tracked = Invoice { $hours } h tracked
+invoices-editor-timesheet = Attach the timesheet ({ $sessions ->
+    [one] 1 session
+   *[other] { $sessions } sessions
+}, { $hours } h)

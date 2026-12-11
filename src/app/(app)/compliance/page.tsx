@@ -7,7 +7,6 @@ import { Section } from "@/components/app/layout/section";
 import {
   ArrowUpRight,
   Check,
-  ChevronRight,
   CircleAlert,
   CircleDashed,
   Clock,
@@ -16,6 +15,7 @@ import {
   Inbox,
   Landmark,
   Percent,
+  RefreshCw,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -25,7 +25,7 @@ import {
 import { ClientAvatar } from "@/components/app/identity/client-avatar";
 import { Expandable } from "@/components/app/data/expandable";
 import { EU_COUNTRIES, flagEmoji, splitVatNumber } from "@/core/countries";
-import { daysBetween, formatDate, formatDateShort, formatInstantDate, monthLabel, todayIn } from "@/core/dates";
+import { daysBetween, formatDateShort, formatInstantDate, monthLabel, todayIn } from "@/core/dates";
 import { formatMoneyCompact } from "@/core/money";
 import { dueTone } from "@/core/format";
 import type { Locale } from "@/i18n/config";
@@ -45,11 +45,11 @@ import { recentVatChecks } from "@/server/services/clients/vies";
 import { checkVatAction } from "../clients/actions";
 import { checkVatNumberAction } from "./actions";
 import { CopyValue } from "@/components/app/actions/copy";
-import { IconTile } from "@/components/app/identity/icon-tile";
 import { ListEmpty } from "@/components/app/data/list-empty";
-import { boxClass, type TextTone, textTone, panelClass } from "@/components/app/layout/styles";
+import { boxClass, type TextTone, textTone } from "@/components/app/layout/styles";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/form/action-form";
-import { TextField } from "@/components/form/fields";
+import { HintIcon, TextField } from "@/components/form/fields";
+import { Hint } from "@/components/app/data/hint";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
@@ -97,27 +97,12 @@ export default async function CompliancePage() {
   const vat = thresholds?.readings.find((r) => r.id === "vat_franchise") ?? null;
   // Clients invoiced under reverse charge need a VIES check on file as evidence.
   const euClients = clients.filter((c) => c.vatNumber && (EU_COUNTRIES.has(c.country) || REGIME_RULES[c.taxRegime].reportedInDes) && c.country !== "FR");
-  const unchecked = euClients.filter((c) => checksByClient.get(c.id)?.status !== "valid");
-  const toFile = desOpen.length + (urssaf && !urssaf.done ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-12">
-      <PageHeader
-        className="mb-0"
-        title={t("compliance-title")}
-        description={
-          toFile === 0 ? (
-            t("compliance-nothing-to-file")
-          ) : (
-            <>
-              <span className="font-medium text-foreground">{t("compliance-to-file", { count: toFile })}</span>
-              {unchecked.length > 0 && ` · ${t("compliance-to-check", { count: unchecked.length })}`}
-            </>
-          )
-        }
-      />
+      <PageHeader className="mb-0" title={t("compliance-title")} />
 
-      <section className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @4xl:grid-cols-4" aria-label={t("compliance-obligations")}>
+      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-border shadow-control @2xl:grid-cols-2 @4xl:grid-cols-4" aria-label={t("compliance-obligations")}>
         <Obligation
           icon={Globe2}
           title={t("compliance-des-card")}
@@ -126,7 +111,7 @@ export default async function CompliancePage() {
           {...(nextDes
             ? (() => {
                 const d = due(t, nextDes.deadline, today, false);
-                return { status: `${monthLabel(nextDes.period, locale)} · ${d.text}`, tone: d.tone };
+                return { period: monthLabel(nextDes.period, locale), status: d.text, tone: d.tone };
               })()
             : { status: views.length ? t("compliance-des-all-filed") : t("compliance-des-none-yet"), tone: views.length ? "ok" : "muted" })}
         />
@@ -139,8 +124,7 @@ export default async function CompliancePage() {
             {...(urssaf
               ? (() => {
                   const d = due(t, urssaf.date, today, urssaf.done);
-                  const p = urssaf.label.replace("URSSAF ", "");
-                  return { status: `${declarationPeriodLabel(t, p, locale)} · ${d.text}`, tone: d.tone };
+                  return { period: declarationPeriodLabel(t, urssaf.label.replace("URSSAF ", ""), locale), status: d.text, tone: d.tone };
                 })()
               : { status: t("compliance-urssaf-up-to-date"), tone: "ok" })}
           />
@@ -203,28 +187,34 @@ export default async function CompliancePage() {
                 const Icon = st.icon;
                 const prefix = splitVatNumber(c.vatNumber!)?.country ?? c.country;
                 return (
-                  <li key={c.id} className="group relative grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 py-3 hover:bg-muted/60">
-                    <ClientAvatar name={clientLabel(c)} />
-                    <div className="min-w-0">
-                      <Link href={`/clients/${c.id}`} className="block truncate text-body font-medium after:absolute after:inset-0">
+                  <li key={c.id} className="group relative grid h-12 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 hover:bg-muted/60">
+                    <ClientAvatar name={clientLabel(c)} logo={c.logoFileId} />
+                    <div className="flex min-w-0 items-baseline gap-2.5">
+                      <Link href={`/clients/${c.id}`} className="truncate text-control font-medium after:absolute after:inset-0">
                         {clientLabel(c)}
                       </Link>
-                      <p className="num flex items-center gap-1.5 truncate text-small text-muted-foreground">
+                      <span className="num relative z-10 hidden items-center gap-1.5 truncate text-small text-faint @md:flex">
                         <span aria-hidden>{flagEmoji(prefix)}</span>
-                        <CopyValue value={c.vatNumber!} label={t("compliance-vat-copy-label", { client: clientLabel(c) })} className="relative z-10" />
-                      </p>
+                        <CopyValue value={c.vatNumber!} label={t("compliance-vat-copy-label", { client: clientLabel(c) })} />
+                      </span>
                     </div>
-                    <div className="relative z-10 flex items-center gap-3">
-                      <div className="hidden text-right @xl:block">
-                        <p className={cn("flex items-center justify-end gap-1.5 text-small font-medium", textTone[st.tone])}>
-                          <Icon className="size-3.5" strokeWidth={2.2} aria-hidden /> {st.label}
-                        </p>
-                        <p className="text-meta text-faint">{check ? t("compliance-vat-checked", { date: formatInstantDate(check.checkedAt, prefs.timezone, locale) }) : t("compliance-vat-keep-proof")}</p>
-                      </div>
-                      <Icon className={cn("size-4 @xl:hidden", textTone[st.tone])} aria-label={st.label} />
-                      <ActionButton action={checkVatAction.bind(null, c.id, c.vatNumber!)} size="sm" variant={check?.status === "valid" ? "ghost" : "secondary"} success={t("compliance-vat-check-recorded")}>
-                        {check ? t("compliance-vat-recheck") : t("compliance-vat-check")}
-                      </ActionButton>
+                    <div className="relative z-10 flex items-center gap-2">
+                      <Hint hint={check ? t("compliance-vat-checked", { date: formatInstantDate(check.checkedAt, prefs.timezone, locale) }) : t("compliance-vat-keep-proof")} className={cn("flex items-center gap-1.5 text-small", textTone[st.tone])}>
+                        <Icon className="size-3.5" strokeWidth={2.2} aria-hidden /> <span className="hidden @xl:inline">{st.label}</span>
+                        <span className="sr-only @xl:hidden">{st.label}</span>
+                      </Hint>
+                      <Hint hint={check ? t("compliance-vat-recheck") : t("compliance-vat-check")} focusable={false}>
+                        <ActionButton
+                          action={checkVatAction.bind(null, c.id, c.vatNumber!)}
+                          size="icon-sm"
+                          variant="ghost"
+                          className="text-faint"
+                          label={check ? t("compliance-vat-recheck") : t("compliance-vat-check")}
+                          success={t("compliance-vat-check-recorded")}
+                        >
+                          <RefreshCw />
+                        </ActionButton>
+                      </Hint>
                     </div>
                   </li>
                 );
@@ -232,43 +222,42 @@ export default async function CompliancePage() {
             </Expandable>
           )}
 
-          <div className={cn(panelClass, "flex flex-col gap-4")}>
-            <div>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-1.5">
               <p className="text-control font-medium">{t("compliance-vat-any")}</p>
-              <p className="text-small text-muted-foreground">{t("compliance-vat-any-description")}</p>
+              <HintIcon hint={t("compliance-vat-any-description")} />
             </div>
             <ActionForm action={checkVatNumberAction} success={t("compliance-vat-any-recorded")} resetOnSuccess className="flex items-end gap-2">
               <TextField name="vatNumber" label={t("compliance-vat-number")} placeholder={t("compliance-vat-number-placeholder")} className="min-w-0 flex-1" />
               <SubmitButton variant="secondary">{t("compliance-vat-check")}</SubmitButton>
             </ActionForm>
             {checks.length > 0 && (
-              <div className="border-t pt-3">
+              <div>
                 <p className="mb-2 text-meta font-medium text-muted-foreground">{t("compliance-vat-recent")}</p>
-                <Expandable initial={4} listClassName="flex flex-col gap-2.5 pb-2" noun={[t("compliance-noun-answer"), t("compliance-noun-answers")]}>
+                <Expandable initial={4} listClassName="flex flex-col gap-2 pb-2" noun={[t("compliance-noun-answer"), t("compliance-noun-answers")]}>
                   {checks.map((c) => {
                     const st = vies(t, c.status);
                     const Icon = st.icon;
                     const prefix = splitVatNumber(c.vatNumber)?.country ?? "";
                     return (
-                      <li key={c.id} className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2.5 text-small">
-                        <Icon className={cn("mt-0.5 size-4", textTone[st.tone])} strokeWidth={2} aria-label={st.label} />
-                        <div className="min-w-0">
-                          <p className="truncate">
+                      <li key={c.id}>
+                        <Hint
+                          hint={[
+                            c.checkedAt.toLocaleString(intl, { dateStyle: "medium", timeStyle: "short", timeZone: prefs.timezone }),
+                            c.requestIdentifier && `${t("compliance-vat-ref")} ${c.requestIdentifier}`,
+                            c.status !== "valid" && c.message,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                          className="flex items-center gap-2.5 text-small"
+                        >
+                          <Icon className={cn("size-3.5 shrink-0", textTone[st.tone])} strokeWidth={2} aria-label={st.label} />
+                          <span className="truncate">
                             <span aria-hidden>{flagEmoji(prefix)} </span>
-                            <span className="num font-medium">{c.vatNumber}</span>
-                            {c.name && <span className="text-muted-foreground"> · {c.name}</span>}
-                          </p>
-                          <p className="truncate text-meta text-faint">
-                            {c.checkedAt.toLocaleString(intl, { dateStyle: "medium", timeStyle: "short", timeZone: prefs.timezone })}
-                            {c.requestIdentifier ? (
-                              <>
-                                {" "}· {t("compliance-vat-ref")} <CopyValue value={c.requestIdentifier} label={t("compliance-vat-ref-label")} />
-                              </>
-                            ) : c.status !== "valid" && c.message ? (
-                              ` · ${c.message}`
-                            ) : null}
-                          </p>
-                        </div>
+                            <span className="num">{c.vatNumber}</span>
+                            {c.name && <span className="text-faint"> · {c.name}</span>}
+                          </span>
+                        </Hint>
                       </li>
                     );
                   })}
@@ -285,63 +274,43 @@ export default async function CompliancePage() {
         title={t("compliance-einvoicing-section")}
         description={t("compliance-einvoicing-section-description")}
       >
-        <ol className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+        <ol className={cn(boxClass, "divide-y")}>
           {[
-            {
-              date: "2026-09-01",
-              icon: Inbox,
-              title: t("compliance-einvoicing-receive"),
-              body: t("compliance-einvoicing-receive-body"),
-            },
-            {
-              date: "2027-09-01",
-              icon: Send,
-              title: t("compliance-einvoicing-issue"),
-              body: t("compliance-einvoicing-issue-body"),
-            },
+            { date: "2026-09-01", icon: Inbox, title: t("compliance-einvoicing-receive"), body: t("compliance-einvoicing-receive-body") },
+            { date: "2027-09-01", icon: Send, title: t("compliance-einvoicing-issue"), body: `${t("compliance-einvoicing-issue-body")} ${t("compliance-einvoicing-note")}` },
           ].map((step) => {
             const inForce = today >= step.date;
             return (
-              <li key={step.date} className="flex gap-3.5 rounded-xl p-4 shadow-control">
-                <IconTile icon={step.icon} size="lg" tone={inForce ? "warn" : "neutral"} />
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-x-2 text-body font-medium">
-                    {step.title}
-                    <span className={cn("text-meta font-normal", inForce ? "text-warn" : "text-muted-foreground")}>
-                      {inForce ? t("compliance-einvoicing-in-force", { date: formatDate(step.date, locale) }) : t("compliance-einvoicing-from", { date: formatDate(step.date, locale) })}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-small leading-relaxed text-muted-foreground">{step.body}</p>
-                </div>
+              <li key={step.date} className="flex h-11 items-center gap-3 px-4">
+                <step.icon className={cn("size-4 shrink-0", inForce ? "text-warn" : "text-muted-foreground")} strokeWidth={2} aria-hidden />
+                <Hint hint={step.body} className="min-w-0 flex-1 truncate text-control font-medium">
+                  {step.title}
+                </Hint>
+                <span className={cn("shrink-0 text-small", inForce ? "text-warn" : "text-muted-foreground")}>
+                  {inForce ? t("compliance-einvoicing-in-force", { date: formatDateShort(step.date, locale) }) : t("compliance-einvoicing-from", { date: formatDateShort(step.date, locale) })}
+                </span>
               </li>
             );
           })}
         </ol>
-        <div className="flex gap-3 rounded-xl bg-muted/60 p-4 text-small leading-relaxed text-soft-foreground">
-          <CircleAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <p>{t("compliance-einvoicing-note")}</p>
-        </div>
       </Section>
     </div>
   );
 }
 
-function Obligation({ icon: Icon, title, subtitle, status, tone, href }: { icon: LucideIcon; title: string; subtitle: string; status: string; tone: TextTone; href: string }) {
+/** One obligation in the strip: what it is, its authority and rhythm, and where it stands (for which period). */
+function Obligation({ icon: Icon, title, subtitle, period, status, tone, href }: { icon: LucideIcon; title: string; subtitle: string; period?: string; status: string; tone: TextTone; href: string }) {
   return (
-    <Link
-      href={href}
-      className="group grid grid-cols-[36px_minmax(0,1fr)_16px] items-center gap-x-3.5 rounded-xl p-4 shadow-control transition-colors hover:bg-muted/60 @2xl:items-start @2xl:gap-y-3"
-    >
-      <IconTile icon={Icon} size="lg" tone={tone} className="row-span-2 @2xl:row-span-1" />
-      <ChevronRight className="col-start-3 row-span-2 row-start-1 size-4 text-faint transition-transform group-hover:translate-x-0.5 @2xl:row-span-1" aria-hidden />
-      <div className="col-start-2 row-start-1 min-w-0 @2xl:col-span-3 @2xl:col-start-1 @2xl:row-start-2">
-        <p className="truncate text-body font-medium">{title}</p>
-        <p className="truncate text-meta text-faint">{subtitle}</p>
-      </div>
-      <p className={cn("col-start-2 row-start-2 mt-1 flex items-center gap-1.5 text-small font-medium @2xl:col-span-3 @2xl:col-start-1 @2xl:row-start-3 @2xl:mt-0", textTone[tone])}>
-        <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
-        <span className="truncate">{status}</span>
-      </p>
+    <Link href={href} className="group grid grid-cols-[16px_minmax(0,1fr)] grid-rows-[auto_1fr] gap-x-2.5 gap-y-1 bg-card px-4 py-3.5 transition-colors hover:bg-muted/60">
+      <Icon className="mt-0.5 size-4 text-muted-foreground" strokeWidth={2} aria-hidden />
+      <span className="min-w-0">
+        <span className="block text-control font-medium text-balance">{title}</span>
+        <span className="block text-meta text-faint">{subtitle}</span>
+      </span>
+      <span className="col-start-2 mt-1 self-end text-small">
+        {period && <span className="text-muted-foreground">{period} · </span>}
+        <span className={textTone[tone]}>{status}</span>
+      </span>
     </Link>
   );
 }
@@ -365,25 +334,20 @@ function DesRow({ view: v, today, t, locale, intl }: { view: DesView; today: str
   const flags = [...new Set(summary.lines.map((l) => splitVatNumber(l.customerVatNumber)?.country ?? ""))].filter(Boolean);
 
   return (
-    <li className="relative grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 py-3 transition-colors hover:bg-muted/60 @xl:grid-cols-[16px_minmax(0,1fr)_minmax(0,1fr)_120px_16px]">
-      <Icon className={cn("size-4", className)} strokeWidth={2} aria-hidden />
-      <div className="min-w-0">
-        <Link href={`/compliance/des/${v.period}`} className="block truncate text-body font-medium after:absolute after:inset-0">
+    <li className="group relative grid h-11 grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 transition-colors hover:bg-muted/60 @xl:grid-cols-[16px_minmax(0,1fr)_minmax(0,1fr)_96px]">
+      <Hint hint={status} focusable={false} className="flex">
+        <Icon className={cn("size-4", className)} strokeWidth={2} aria-label={status} />
+      </Hint>
+      <div className="flex min-w-0 items-baseline gap-2.5">
+        <Link href={`/compliance/des/${v.period}`} className="truncate text-control font-medium after:absolute after:inset-0">
           {monthLabel(v.period, locale)}
         </Link>
-        <p className="flex items-center gap-1.5 truncate text-small text-muted-foreground">
-          <span aria-hidden className="tracking-[0.1em]">
-            {flags.map(flagEmoji).join("")}
-          </span>
-          {t("compliance-des-row-meta", { count: summary.lines.length, date: formatDateShort(v.deadline, locale) })}
-        </p>
+        <Hint hint={t("compliance-des-row-meta", { count: summary.lines.length, date: formatDateShort(v.deadline, locale) })} focusable={false} className="relative z-10 tracking-[0.1em]">
+          <span aria-hidden>{flags.map(flagEmoji).join("")}</span>
+        </Hint>
       </div>
-      <p className={cn("hidden truncate text-control @xl:block", textTone[statusTone])}>{status}</p>
-      <div className="text-right">
-        <p className="num text-body font-semibold">{formatMoneyCompact(summary.totalEur, "EUR", intl)}</p>
-        <p className={cn("text-meta @xl:hidden", textTone[statusTone])}>{status}</p>
-      </div>
-      <ChevronRight className="hidden size-4 text-faint @xl:block" aria-hidden />
+      <span className={cn("hidden truncate text-small @xl:block", filed && !v.drift ? "text-faint" : textTone[statusTone])}>{status}</span>
+      <span className="num text-right text-control font-medium">{formatMoneyCompact(summary.totalEur, "EUR", intl)}</span>
     </li>
   );
 }

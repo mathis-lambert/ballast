@@ -10,7 +10,7 @@ import { desc } from "drizzle-orm";
 import { toEur } from "@/core/compliance/des";
 import { estimateContributions } from "@/core/compliance/urssaf";
 import { thresholdsFor } from "@/core/compliance/thresholds";
-import { addMonths, daysBetween, todayIn } from "@/core/dates";
+import { endOfMonth, addMonths, daysBetween, todayIn } from "@/core/dates";
 import { dec, sum } from "@/core/money";
 import { REGIME_RULES } from "@/core/tax/regimes";
 import type { DbOrTx } from "../../db/client";
@@ -21,6 +21,7 @@ import { ecbRateOn } from "../invoicing/fx";
 import { listInvoices, type InvoiceListItem } from "../invoicing/invoices";
 import { monthlyFigures, upcomingDeadlines, urssafSummary } from "../compliance/revenue";
 import { getBusinessProfile, getPreferences } from "../workspace/settings";
+import { budgetUsages, unbilledTime } from "../time/reports";
 
 export type StepTone = "bad" | "warn" | "info" | "neutral";
 
@@ -30,7 +31,8 @@ export type StepTone = "bad" | "warn" | "info" | "neutral";
  */
 export type StepMessage =
   | { kind: "setup" }
-  | { kind: "bill"; month: string; client: string; currency: string; rate: string; termsDays: number }
+  | { kind: "bill"; month: string; client: string; currency: string; rate: string; termsDays: number; hours: string | null }
+  | { kind: "budget"; client: string; used: string; volume: string; over: boolean; to: string }
   | { kind: "overdue"; number: string; client: string; days: number; outstanding: string; currency: string }
   | { kind: "draft"; creditNote: boolean; client: string; total: string; currency: string }
   | { kind: "send"; number: string; client: string; total: string; currency: string }
@@ -77,12 +79,14 @@ export async function overview(db: DbOrTx) {
   const prefs = await getPreferences(db);
   const today = todayIn(prefs.timezone);
   const year = today.slice(0, 4);
-  const [business, invoices, clients, deadlines, figures] = await Promise.all([
+  const [business, invoices, clients, deadlines, figures, unbilled, budgets] = await Promise.all([
     getBusinessProfile(db),
     listInvoices(db),
     listClients(db),
     upcomingDeadlines(db),
     monthlyFigures(db, year),
+    unbilledTime(db),
+    budgetUsages(db),
   ]);
 
   /* ---------------------------------------------------------- next steps */
@@ -93,17 +97,39 @@ export async function overview(db: DbOrTx) {
 
   const billingMonth = Number(today.slice(8, 10)) <= 10 ? addMonths(today.slice(0, 7), -1) : today.slice(0, 7);
   for (const c of clients) {
-    if (!c.hourlyRate) continue;
+    // Tracked, unbilled hours of the billing month or earlier make the step; else a rate does.
+    const time = unbilled.find((u) => u.clientId === c.id && u.from <= endOfMonth(`${billingMonth}-01`));
+    if (!c.hourlyRate && !time) continue;
     const done = invoices.some((i) => i.clientId === c.id && i.kind === "invoice" && (i.periodStart ?? i.issueDate).startsWith(billingMonth));
-    if (!done) {
+    if (!done || time) {
       steps.push({
         id: `bill-${c.id}`,
         tone: "info",
-        message: { kind: "bill", month: billingMonth, client: clientLabel(c), currency: c.currency, rate: dec(c.hourlyRate).toFixed(), termsDays: c.paymentTermsDays },
-        href: `/invoices/new?client=${c.id}`,
+        message: {
+          kind: "bill",
+          month: billingMonth,
+          client: clientLabel(c),
+          currency: c.currency,
+          rate: c.hourlyRate ? dec(c.hourlyRate).toFixed() : "0",
+          termsDays: c.paymentTermsDays,
+          hours: time?.hours ?? null,
+        },
+        href: time ? `/time` : `/invoices/new?client=${c.id}`,
         urgency: 20,
       });
     }
+  }
+
+  for (const b of budgets.filter((u) => u.state !== "ok")) {
+    const c = clients.find((x) => x.id === b.clientId);
+    if (!c) continue;
+    steps.push({
+      id: `budget-${b.contractId}`,
+      tone: b.state === "over" ? "bad" : "warn",
+      message: { kind: "budget", client: clientLabel(c), used: b.usedHours, volume: b.volumeHours, over: b.state === "over", to: b.to },
+      href: "/time",
+      urgency: b.state === "over" ? 15 : 25,
+    });
   }
 
   for (const i of invoices) {

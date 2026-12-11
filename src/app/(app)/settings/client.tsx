@@ -1,13 +1,13 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { CopyIconButton } from "@/components/app/actions/copy";
+import { Check, Plus } from "lucide-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { CopyCode } from "@/components/app/actions/copy";
 import { useRef, useState } from "react";
 import { EMAIL_PLACEHOLDERS, renderEmailTemplate, type EmailTemplateDoc } from "@/core/document/email";
 import { boxClass } from "@/components/app/layout/styles";
 import { ActionButton, ActionForm, SubmitButton, useFieldError } from "@/components/form/action-form";
 import { CheckboxField, FormField, TextField } from "@/components/form/fields";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,42 +45,59 @@ export function LogoForm({ hasLogo }: { hasLogo: boolean }) {
   );
 }
 
-export function TokenCreator() {
+/** "New token" button and its dialog: name and permissions, then the token, shown once. */
+export function TokenDialog() {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   return (
-    <div className="flex flex-col gap-4">
-      {token && (
-        <Alert variant="ok">
-          <AlertTitle>{t("settings-token-created")}</AlertTitle>
-          <AlertDescription>
-            <div className="mt-2 flex w-full items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded bg-card px-2 py-1 font-mono text-meta text-foreground">{token}</code>
-              <CopyIconButton value={token} label={t("settings-token-copy")} />
-            </div>
-          </AlertDescription>
-        </Alert>
-      )}
-      <ActionForm action={createTokenAction} onSuccess={(d) => setToken(d.token)} resetOnSuccess className="flex flex-col gap-4">
-        <TextField name="name" label={t("settings-token-name")} placeholder={t("settings-token-name.placeholder")} className="max-w-sm" />
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-small font-medium text-soft-foreground">{t("settings-token-permissions")}</legend>
-          <CheckboxField name="scope.read" defaultChecked label={scopeLabel(t, "read")} hint={scopeDescription(t, "read")} />
-          <CheckboxField name="scope.write" label={scopeLabel(t, "write")} hint={scopeDescription(t, "write")} />
-          <CheckboxField name="scope.issue" label={scopeLabel(t, "issue")} hint={scopeDescription(t, "issue")} />
-        </fieldset>
-        <div>
-          <SubmitButton variant="secondary">{t("settings-token-create")}</SubmitButton>
-        </div>
-      </ActionForm>
-    </div>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setToken(null);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button size="xs" variant="secondary">
+          <Plus /> {t("settings-token-new")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader>
+          <DialogTitle>{t("settings-token-new")}</DialogTitle>
+        </DialogHeader>
+        {token ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-control text-soft-foreground">{t("settings-token-created")}</p>
+            <CopyCode value={token} label={t("settings-token-copy")} />
+            <DialogFooter>
+              <Button onClick={() => setOpen(false)}>{t("action-close")}</Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <ActionForm action={createTokenAction} onSuccess={(d) => setToken(d.token)} resetOnSuccess className="flex flex-col gap-5">
+            <TextField name="name" label={t("settings-token-name")} placeholder={t("settings-token-name.placeholder")} autoFocus />
+            <fieldset className="flex flex-col gap-2.5">
+              <legend className="mb-2 text-small font-medium text-soft-foreground">{t("settings-token-permissions")}</legend>
+              <CheckboxField name="scope.read" defaultChecked label={scopeLabel(t, "read")} hint={scopeDescription(t, "read")} />
+              <CheckboxField name="scope.write" label={scopeLabel(t, "write")} hint={scopeDescription(t, "write")} />
+              <CheckboxField name="scope.issue" label={scopeLabel(t, "issue")} hint={scopeDescription(t, "issue")} />
+            </fieldset>
+            <DialogFooter>
+              <SubmitButton>{t("settings-token-create")}</SubmitButton>
+            </DialogFooter>
+          </ActionForm>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function TokenRevoke({ id }: { id: string }) {
   const { t } = useI18n();
   return (
-    <ActionButton action={() => revokeTokenAction(id)} confirm={{ title: t("settings-token-revoke-title"), description: t("settings-token-revoke-description"), confirmLabel: t("settings-token-revoke"), tone: "danger" }} variant="ghost" size="sm" success={t("settings-token-revoked")}>
+    <ActionButton action={() => revokeTokenAction(id)} confirm={{ title: t("settings-token-revoke-title"), description: t("settings-token-revoke-description"), confirmLabel: t("settings-token-revoke"), tone: "danger" }} variant="ghost" size="xs" className="text-muted-foreground" success={t("settings-token-revoked")}>
       {t("settings-token-revoke")}
     </ActionButton>
   );
@@ -93,7 +110,8 @@ export function AppDisconnect({ id, name }: { id: string; name: string }) {
       action={() => disconnectAppAction(id)}
       confirm={{ title: t("settings-app-disconnect-title", { name }), description: t("settings-app-disconnect-description"), confirmLabel: t("settings-app-disconnect"), tone: "danger" }}
       variant="ghost"
-      size="sm"
+      size="xs"
+      className="text-muted-foreground"
       success={t("settings-app-disconnected")}
     >
       {t("settings-app-disconnect")}
@@ -104,7 +122,7 @@ export function AppDisconnect({ id, name }: { id: string; name: string }) {
 export function SessionRevoke({ id }: { id: string }) {
   const { t } = useI18n();
   return (
-    <ActionButton action={() => revokeSessionAction(id)} variant="ghost" size="sm" success={t("settings-session-signed-out")}>
+    <ActionButton action={() => revokeSessionAction(id)} variant="ghost" size="xs" className="text-muted-foreground" success={t("settings-session-signed-out")}>
       {t("settings-session-sign-out")}
     </ActionButton>
   );
@@ -116,7 +134,7 @@ export function SignOutOthers() {
     <ActionButton
       action={() => revokeOtherSessionsAction()}
       confirm={{ title: t("settings-sessions-others-title"), confirmLabel: t("settings-sessions-others-confirm"), tone: "danger" }}
-      size="sm"
+      size="xs"
       success={t("settings-sessions-others-done")}
     >
       {t("settings-sessions-others")}

@@ -19,7 +19,8 @@ export async function GET(_request: Request, { params }: RouteContext<"/files/[i
         "Content-Type": file.contentType,
         "Content-Length": String(data.byteLength),
         "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${file.filename.replace(/"/g, "")}"`,
-        "Cache-Control": "private, no-store",
+        // A file never changes under its id; logos show on every list, so the browser keeps them.
+        "Cache-Control": file.kind === "client_logo" ? "private, max-age=86400, immutable" : "private, no-store",
         // Uploaded SVGs can't run scripts even when opened directly.
         "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
         "X-Content-Type-Options": "nosniff",

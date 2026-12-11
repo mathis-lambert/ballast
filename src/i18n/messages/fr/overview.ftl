@@ -29,6 +29,12 @@ overview-step-setup = Renseignez votre entreprise
 overview-step-setup-detail = Nom, SIREN, numéro de TVA et compte bancaire figurent sur chaque facture.
 overview-step-bill = Facturer { $month } à { $client }
 overview-step-bill-detail = { $rate }/h · paiement à { $days } jours
+overview-step-bill-time = { $hours } h suivies, pas encore facturées
+overview-step-budget-warn = { $client } : le volume est presque atteint
+overview-step-budget-over = { $client } : volume convenu dépassé
+overview-step-budget-detail = { $used } h sur { $volume } h jusqu’au { $to }
+overview-action-invoice-time = Facturer les heures
+overview-action-see-time = Voir le temps
 overview-step-overdue = { $number } est en retard de { $days ->
     [one] { $days } jour
    *[other] { $days } jours

@@ -179,13 +179,21 @@ export const clients = pgTable(
     emailSubjectTemplate: text("email_subject_template"),
     emailBodyTemplate: text("email_body_template"),
     notes: text("notes"),
+    /** The client's site (https://…), where its logo is looked up when none is uploaded. */
+    website: text("website"),
+    /** Shown beside the client's name: uploaded, or the site's icon. */
+    logoFileId: uuid("logo_file_id").references(() => files.id),
+    logoSource: text("logo_source").$type<"upload" | "website">(),
     /** Default for new invoices: append the timesheet of the billed sessions. */
     timesheetAnnex: boolean("timesheet_annex").notNull().default(false),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("clients_name_idx").on(t.legalName)],
+  (t) => [
+    index("clients_name_idx").on(t.legalName),
+    check("clients_logo_source", sql`(${t.logoFileId} is null and ${t.logoSource} is null) or ${t.logoSource} in ('upload', 'website')`),
+  ],
 );
 
 /* ----------------------------------------------------------- time tracking */
@@ -196,8 +204,8 @@ export const clients = pgTable(
  */
 export const timeChangeSeq = pgSequence("time_change_seq");
 
-export const PROJECT_COLORS = ["coral", "blue", "green", "purple", "gold", "slate"] as const;
-export type ProjectColor = (typeof PROJECT_COLORS)[number];
+import type { ProjectColor } from "../../core/time/entries";
+export { PROJECT_COLORS, type ProjectColor } from "../../core/time/entries";
 
 /** What work is tracked against, and the work order an invoice line carries. */
 export const projects = pgTable(
@@ -453,7 +461,7 @@ export const payments = pgTable(
 
 export const files = pgTable("files", {
   id: uuid("id").primaryKey().defaultRandom(),
-  kind: text("kind").$type<"invoice_pdf" | "original_pdf" | "receipt" | "logo" | "attachment">().notNull(),
+  kind: text("kind").$type<"invoice_pdf" | "original_pdf" | "receipt" | "logo" | "client_logo" | "attachment">().notNull(),
   storageKey: text("storage_key").notNull().unique(),
   filename: text("filename").notNull(),
   contentType: text("content_type").notNull(),

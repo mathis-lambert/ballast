@@ -1,14 +1,20 @@
 "use client";
 
+import { typingIn } from "@/lib/utils";
+
 import { useI18n } from "@/i18n/client";
 import { NAV } from "./nav";
 import {
+  Clock,
   FilePlus2,
+  Play,
+  Square,
   FileText,
   History,
   Moon,
   Settings,
-  Sparkles,
+  MessageSquareText,
+  Bot,
   UserPlus,
   Users,
   type LucideIcon,
@@ -19,6 +25,7 @@ import { formatMoney } from "@/core/money";
 import type { InvoiceStatus } from "@/core/invoice/status";
 import { statusLabel } from "@/i18n/domain/invoice";
 import { useAssistant } from "@/components/assistant/assistant";
+import { useTimer } from "@/components/time/timer";
 import {
   CommandDialog,
   CommandEmpty,
@@ -46,6 +53,7 @@ export function CommandPalette({ data, children }: { data: PaletteData; children
   const [query, setQuery] = useState("");
   const router = useRouter();
   const assistant = useAssistant();
+  const timer = useTimer();
   const { t, intl } = useI18n();
 
   useEffect(() => {
@@ -56,9 +64,7 @@ export function CommandPalette({ data, children }: { data: PaletteData; children
         return;
       }
       // Single-key shortcut when not typing: N → new invoice.
-      const target = e.target as HTMLElement | null;
-      const typing = target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") {
+      if (!typingIn(e.target) && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
         router.push("/invoices/new");
       }
@@ -103,13 +109,26 @@ export function CommandPalette({ data, children }: { data: PaletteData; children
             <Item icon={FilePlus2} onSelect={() => go("/invoices/new")} shortcut="N">
               {t("nav-new-invoice")}
             </Item>
+            {timer && (
+              <Item icon={Play} onSelect={() => run(timer.openPicker)} shortcut="T" keywords={["timer", "minuteur", "start", "track"]}>
+                {timer.running ? t("timer-switch-hint") : t("timer-start")}
+              </Item>
+            )}
+            {timer?.running && (
+              <Item icon={Square} onSelect={() => run(timer.stop)} keywords={["timer", "minuteur", "stop"]}>
+                {t("timer-stop")}
+              </Item>
+            )}
+            <Item icon={Clock} onSelect={() => go("/clients/projects")} keywords={["projects", "projets", "contract", "contrat", "volume"]}>
+              {t("time-projects")}
+            </Item>
             <Item icon={UserPlus} onSelect={() => go("/clients/new")}>
               {t("palette-new-client")}
             </Item>
             <Item icon={History} onSelect={() => go("/invoices/import")}>
               {t("palette-record-invoice")}
             </Item>
-            <Item icon={Sparkles} onSelect={() => run(() => (query ? assistant.ask(query) : assistant.setOpen(true)))} shortcut="⌘J">
+            <Item icon={MessageSquareText} onSelect={() => run(() => (query ? assistant.ask(query) : assistant.setOpen(true)))} shortcut="⌘J">
               {query ? t("palette-ask-query", { query }) : t("palette-open-assistant")}
             </Item>
             <Item icon={Moon} onSelect={() => run(toggleTheme)} keywords={["dark", "light", "theme"]}>
@@ -124,7 +143,7 @@ export function CommandPalette({ data, children }: { data: PaletteData; children
               </Item>
             ))}
             <Item icon={Settings} onSelect={() => go("/settings")}>{t("nav-settings")}</Item>
-            <Item icon={Sparkles} onSelect={() => go("/settings?tab=agents")} keywords={["mcp", "api", "token", "oauth"]}>{t("nav-agents")}</Item>
+            <Item icon={Bot} onSelect={() => go("/settings?tab=agents")} keywords={["mcp", "api", "token", "oauth"]}>{t("nav-agents")}</Item>
           </CommandGroup>
 
           {data.clients.length > 0 && (

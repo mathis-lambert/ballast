@@ -87,7 +87,7 @@ describe.skipIf(!TEST_URL)("time tracking (PostgreSQL)", () => {
   it("invoices tracked time: lines per project and rate, volume applied, sessions reserved", async () => {
     // November: 1 h (c) + 2 h Ellie (first) + 0.5 h Ellie (offline) + 2 h Frontend (second) + 3.5 h Review = 9 h, all within 40 h.
     await createEntry(t.db, ACTOR, session(ellie, "2026-11-10T08:00:00Z", 35, "Long run")); // pushes the month to 44 h
-    const { invoice, report } = await invoiceFromTime(t.db, ACTOR, { clientId, from: "2026-11-01", to: "2026-11-30", includeTimesheet: true });
+    const { invoice, report } = await invoiceFromTime(t.db, ACTOR, { clientId, from: "2026-11-01", to: "2026-11-30", includeTimesheet: true, issueDate: todayIn("Europe/Paris") });
     expect(report.overLimit[0]).toMatchObject({ applied: "excluded", excessHours: "4.00" });
     const lines = await getLines(t.db, invoice.id);
     // The client's contract fixes 620 DKK for every project; 4 h past the 40 h volume are left out.
@@ -103,7 +103,7 @@ describe.skipIf(!TEST_URL)("time tracking (PostgreSQL)", () => {
   });
 
   it("freezes billed sessions at issuance with a timesheet annex, and a full credit note releases them", async () => {
-    const { invoice, report } = await invoiceFromTime(t.db, ACTOR, { clientId, from: "2026-10-01", to: "2026-10-31", includeTimesheet: true });
+    const { invoice, report } = await invoiceFromTime(t.db, ACTOR, { clientId, from: "2026-10-01", to: "2026-10-31", includeTimesheet: true, issueDate: todayIn("Europe/Paris") });
     const issued = await issueDocument(t.db, ACTOR, invoice.id);
     expect(issued.snapshot?.version).toBe(2);
     expect(issued.snapshot?.timesheet?.rows.map((r) => [r.date, r.project, r.hours])).toEqual([

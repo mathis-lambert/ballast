@@ -1,4 +1,4 @@
-import { FileText, KeyRound, Plug, Sparkles, User, type LucideIcon } from "lucide-react";
+import { Bot, FileText, KeyRound, Plug, User, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { boxClass } from "@/components/app/layout/styles";
 import { groupBy } from "@/core/group";
@@ -11,7 +11,7 @@ type Entry = typeof auditLog.$inferSelect;
 
 export function actorIcon(actor: string): LucideIcon {
   if (actor.startsWith("user:")) return User;
-  if (actor.startsWith("assistant:")) return Sparkles;
+  if (actor.startsWith("assistant:")) return Bot;
   if (actor.startsWith("oauth:")) return Plug;
   if (actor.startsWith("token:")) return KeyRound;
   return FileText;

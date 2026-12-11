@@ -16,9 +16,6 @@ invoices-import-title = Enregistrer une facture existante
 invoices-detail-title = Facture
 
 # Invoice list page.
-invoices-nothing-awaiting = Aucun paiement en attente.
-invoices-awaiting = en attente de paiement
-invoices-overdue-amount = { $amount } en retard
 invoices-record-existing = Saisir une facture existante
 invoices-empty-title = Aucune facture pour l’instant
 invoices-empty-create = Créer une facture
@@ -45,9 +42,6 @@ invoices-line-left = { $amount } restants
 invoices-line-credited = Annulée par avoir
 invoices-draft-number = Brouillon
 invoices-credit-note = Avoir
-invoices-not-issued = Pas encore émise
-invoices-recorded-elsewhere = Enregistrée depuis un autre outil
-invoices-issued-on = Émise le { $date }
 invoices-download-pdf = Télécharger le PDF
 
 # New invoice and import pages.
@@ -253,26 +247,13 @@ invoices-issue-confirm-body = { $kind ->
  }
 invoices-preview-title = Aperçu de la facture
 
-# Timeit import (editor).
-invoices-timeit-import = Importer depuis Timeit
-invoices-timeit-description = Temps facturable regroupé par projet. Chaque projet devient une ligne, avec ses sessions comme tâches.
-invoices-timeit-none = Aucune session facturable dans cet export.
-invoices-timeit-hours = { $hours } h
-invoices-timeit-sessions = { $count ->
-    [one] { $count } session
-   *[other] { $count } sessions
- }
-invoices-timeit-tracked-in = suivi en { $currency }
-invoices-timeit-replace = Remplacer les lignes actuelles
-invoices-timeit-imported = { $count ->
-    [one] { $count } ligne importée
-   *[other] { $count } lignes importées
- }
-invoices-timeit-add = { $count ->
-    [one] Ajouter { $count } ligne
-   *[other] Ajouter { $count } lignes
- }
 
 # Errors when recording an existing invoice (actions.ts).
 invoices-import-number-required = Saisissez le numéro de facture
 invoices-import-original-not-pdf = L’original doit être un PDF.
+
+invoices-editor-tracked = Facturer { $hours } h suivies
+invoices-editor-timesheet = Joindre le relevé d’heures ({ $sessions ->
+    [one] 1 session
+   *[other] { $sessions } sessions
+}, { $hours } h)

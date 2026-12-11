@@ -8,7 +8,7 @@ import { isDecimal, normalizeDecimal } from "@/core/money";
 import { TAX_REGIMES } from "@/core/tax/regimes";
 import { ACTIVITY_KINDS, TAX_STATUSES } from "@/core/compliance/thresholds";
 import { validateTemplate } from "@/core/invoice/numbering";
-import { HOUR_ROUNDINGS } from "@/core/time/entries";
+import { HOUR_ROUNDINGS, PROJECT_COLORS } from "@/core/time/entries";
 import type { Translate, TranslateArgs } from "@/i18n/translate";
 
 const trimmed = (max = 500) => z.string().trim().max(max);
@@ -55,6 +55,27 @@ const email = z
   .transform((v) => (v ? v : null))
   .refine((v) => v === null || z.email().safeParse(v).success, "errors-email");
 
+/** "acme.com" or "https://acme.com/fr" → "https://acme.com/fr": a public web address. */
+const website = z
+  .string()
+  .trim()
+  .max(300)
+  .nullish()
+  .transform((v, ctx) => {
+    if (!v) return null;
+    try {
+      const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `https://${v}`);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
+      if (!url.hostname.includes(".")) throw new Error();
+      url.protocol = "https:";
+      url.hash = "";
+      return url.href.replace(/\/$/, "");
+    } catch {
+      ctx.addIssue({ code: "custom", message: "errors-website" });
+      return z.NEVER;
+    }
+  });
+
 export const clientInput = z.object({
   legalName: trimmed(200).min(1, "errors-required"),
   displayName: optionalText(200),
@@ -82,6 +103,7 @@ export const clientInput = z.object({
   emailSubjectTemplate: optionalText(300),
   emailBodyTemplate: optionalText(5000),
   notes: optionalText(5000),
+  website,
   /** Omitted: unchanged (new clients: off). */
   timesheetAnnex: z.boolean().optional(),
 });
@@ -253,7 +275,7 @@ const rate = decimalString({ maxDp: 4 });
 export const projectInput = z.object({
   clientId: z.uuid(),
   name: trimmed(120).min(1, "errors-required"),
-  color: z.enum(["coral", "blue", "green", "purple", "gold", "slate"]).default("blue"),
+  color: z.enum(PROJECT_COLORS).default("blue"),
   billable: z.boolean().default(true),
   /** Empty: the client's rate and currency (or the contract's). */
   hourlyRate: rate.nullish().transform((v) => v ?? null),

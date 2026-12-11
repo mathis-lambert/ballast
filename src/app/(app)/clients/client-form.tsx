@@ -9,7 +9,7 @@ import { REGIME_RULES, suggestRegime, TAX_REGIMES, type TaxRegime } from "@/core
 import type { ActionResult } from "@/server/actions";
 import { FormSection } from "@/components/app/layout/section";
 import { ActionForm, SubmitButton } from "@/components/form/action-form";
-import { SelectField, TextAreaField, TextField } from "@/components/form/fields";
+import { SelectField, TextAreaField, TextField, CheckboxField } from "@/components/form/fields";
 import { Alert } from "@/components/ui/alert";
 import { useI18n } from "@/i18n/client";
 
@@ -30,24 +30,34 @@ export interface ClientFormValues {
   hourlyRate: string | null;
   defaultDescription: string | null;
   paymentTermsDays: number;
+  timesheetAnnex?: boolean;
   language: "en" | "fr";
   taxRegime: TaxRegime;
   vatRate: string;
   emailSubjectTemplate: string | null;
   emailBodyTemplate: string | null;
   notes: string | null;
+  website: string | null;
 }
+
+/**
+ * A new client asks for what invoicing needs; an existing one is edited a tab at a time: its
+ * identity (info), or how it is billed (billing).
+ */
+export type ClientFormPart = "new" | "info" | "billing";
 
 export function ClientForm({
   action,
   initial,
   sellerVatFranchise,
   submitLabel,
+  part,
 }: {
   action: (form: FormData) => Promise<ActionResult<unknown>>;
   initial?: Partial<ClientFormValues>;
   sellerVatFranchise: boolean;
   submitLabel: string;
+  part: ClientFormPart;
 }) {
   const { t, intl } = useI18n();
   const countries = countryOptions(intl);
@@ -60,10 +70,20 @@ export function ClientForm({
 
   return (
     <ActionForm action={action} success={t("clients-saved")} className="flex flex-col">
+      {part !== "billing" && (
       <FormSection title={t("clients-section-company")}>
         <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           <TextField name="legalName" label={t("clients-field-legal-name")} defaultValue={initial?.legalName} required />
           <TextField name="displayName" label={t("clients-field-display-name")} defaultValue={initial?.displayName ?? ""} />
+          <TextField
+            name="website"
+            label={t("clients-field-website")}
+            defaultValue={initial?.website ?? ""}
+            placeholder="acme.com"
+            inputMode="url"
+            hint={t("clients-field-website-hint")}
+            className="@xl:col-span-2"
+          />
           <TextField name="addressLine1" label={t("clients-field-address")} defaultValue={initial?.addressLine1} required className="@xl:col-span-2" />
           <TextField name="addressLine2" label={t("clients-field-address-2")} defaultValue={initial?.addressLine2 ?? ""} className="@xl:col-span-2" />
           <TextField name="postalCode" label={t("clients-field-postal-code")} defaultValue={initial?.postalCode} required />
@@ -81,7 +101,9 @@ export function ClientForm({
           />
         </div>
       </FormSection>
+      )}
 
+      {part !== "info" && (
       <FormSection title={t("clients-section-billing")}>
         <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           <TextField name="billingEmail" type="email" label={t("clients-field-billing-email")} defaultValue={initial?.billingEmail ?? ""} />
@@ -90,10 +112,18 @@ export function ClientForm({
           <TextField name="hourlyRate" label={t("clients-field-hourly-rate")} defaultValue={initial?.hourlyRate ?? ""} inputMode="decimal" className="num" />
           <TextField name="paymentTermsDays" type="number" min={0} max={365} label={t("clients-field-terms")} defaultValue={initial?.paymentTermsDays ?? 30} />
           <SelectField name="language" label={t("clients-field-language")} defaultValue={initial?.language ?? "en"} options={languageOptions(t)} />
-          <TextField name="defaultDescription" label={t("clients-field-description")} defaultValue={initial?.defaultDescription ?? ""} placeholder={t("clients-field-description-placeholder")} className="@xl:col-span-2" />
+          {part === "billing" && (
+            <>
+              <TextField name="defaultDescription" label={t("clients-field-description")} defaultValue={initial?.defaultDescription ?? ""} placeholder={t("clients-field-description-placeholder")} className="@xl:col-span-2" />
+              <input type="hidden" name="timesheetAnnexField" value="1" />
+              <CheckboxField name="timesheetAnnex" label={t("clients-field-timesheet")} hint={t("clients-field-timesheet-hint")} defaultChecked={initial?.timesheetAnnex ?? false} className="@xl:col-span-2" />
+            </>
+          )}
         </div>
       </FormSection>
+      )}
 
+      {part !== "info" && (
       <FormSection title={t("clients-section-vat")}>
         <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           <SelectField
@@ -118,14 +148,22 @@ export function ClientForm({
           </Alert>
         )}
       </FormSection>
+      )}
 
-      <FormSection title={t("clients-section-email")} description={t("clients-section-email-description")}>
-        <div className="grid grid-cols-1 gap-4">
-          <TextField name="emailSubjectTemplate" label={t("clients-field-email-subject")} defaultValue={initial?.emailSubjectTemplate ?? ""} />
-          <TextAreaField name="emailBodyTemplate" label={t("clients-field-email-body")} defaultValue={initial?.emailBodyTemplate ?? ""} rows={6} />
+      {part === "billing" && (
+        <FormSection title={t("clients-section-email")} description={t("clients-section-email-description")}>
+          <div className="grid grid-cols-1 gap-4">
+            <TextField name="emailSubjectTemplate" label={t("clients-field-email-subject")} defaultValue={initial?.emailSubjectTemplate ?? ""} />
+            <TextAreaField name="emailBodyTemplate" label={t("clients-field-email-body")} defaultValue={initial?.emailBodyTemplate ?? ""} rows={6} />
+          </div>
+        </FormSection>
+      )}
+
+      {part === "info" && (
+        <FormSection title={t("clients-notes")}>
           <TextAreaField name="notes" label={t("clients-field-notes")} defaultValue={initial?.notes ?? ""} hint={t("clients-field-notes-hint")} />
-        </div>
-      </FormSection>
+        </FormSection>
+      )}
 
       <ActionBar>
         <SubmitButton>{submitLabel}</SubmitButton>

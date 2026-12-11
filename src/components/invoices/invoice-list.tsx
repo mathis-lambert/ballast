@@ -4,6 +4,7 @@ import { daysBetween, formatDateShort, periodLabel } from "@/core/dates";
 import { formatMoney, sum } from "@/core/money";
 import { groupBy } from "@/core/group";
 import { IconButton } from "@/components/app/actions/icon-button";
+import { Hint } from "@/components/app/data/hint";
 import { dueTone } from "@/core/format";
 import type { InvoiceListItem } from "@/server/services/invoicing/invoices";
 import { MonthGroups } from "@/components/app/data/month-groups";
@@ -74,35 +75,36 @@ export async function InvoiceList({
       {(i) => {
         const { icon: Icon, className } = ICONS[i.status];
         const line = statusLine(t, intl, i, today);
+        // Said in words only when it calls for something (due soon, late, part paid); else the icon says it.
+        const notable = i.kind === "invoice" && (i.status === "sent" || i.status === "overdue" || i.status === "partially_paid");
         return (
-          <li key={i.id} className="group relative grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-0.5 px-4 py-3 transition-colors hover:bg-muted/60 @xl:grid-cols-[20px_minmax(0,1.2fr)_minmax(0,1fr)_140px_28px] @3xl:grid-cols-[20px_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_150px_28px]">
-            <Icon className={cn("size-4", className)} strokeWidth={2} aria-hidden />
+          <li
+            key={i.id}
+            className="group relative grid h-11 grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 transition-colors hover:bg-muted/60 @xl:grid-cols-[16px_minmax(0,1fr)_auto_auto_24px]"
+          >
+            <Hint hint={line.text} focusable={false} className="relative z-10 flex">
+              <Icon className={cn("size-4", className)} strokeWidth={2} aria-label={line.text} />
+            </Hint>
 
-            <div className="min-w-0">
-              <Link href={`/invoices/${i.id}`} className="num block truncate text-body font-medium text-foreground after:absolute after:inset-0">
+            <div className="flex min-w-0 items-baseline gap-3">
+              <Link href={`/invoices/${i.id}`} className={cn("num shrink-0 truncate text-control font-medium after:absolute after:inset-0", i.number ? "text-foreground" : "text-muted-foreground")}>
                 {i.number ?? t("invoices-draft-number")}
-                {i.kind === "credit_note" && <span className="ml-2 font-sans text-meta font-normal text-muted-foreground">{t("invoices-credit-note")}</span>}
               </Link>
-              {!hideClient && <p className="truncate text-small text-muted-foreground">{i.clientName}</p>}
+              {i.kind === "credit_note" && <span className="shrink-0 text-meta text-muted-foreground">{t("invoices-credit-note")}</span>}
+              {!hideClient && <span className="truncate text-control text-soft-foreground">{i.clientName}</span>}
+              {/* The period, when it isn't the month the row is listed under. */}
+              {i.periodStart && i.periodStart.slice(0, 7) !== i.issueDate.slice(0, 7) && <span className="hidden truncate text-small text-faint @3xl:inline">{periodLabel(i, locale)}</span>}
             </div>
 
-            <div className="hidden min-w-0 @3xl:block">
-              <p className="truncate text-control text-soft-foreground">{periodLabel(i, locale)}</p>
-              <p className="text-meta text-faint">
-                {i.state === "draft" ? t("invoices-not-issued") : i.source === "imported" ? t("invoices-recorded-elsewhere") : t("invoices-issued-on", { date: formatDateShort(i.issueDate, locale) })}
-              </p>
-            </div>
+            <span className={cn("hidden text-small whitespace-nowrap @xl:inline", notable ? textTone[line.tone] : "text-faint")}>
+              {notable ? line.text : i.state === "draft" ? "" : formatDateShort(i.issueDate, locale)}
+            </span>
 
-            <p className={cn("hidden truncate text-control @xl:block", textTone[line.tone])}>{line.text}</p>
-
-            <div className="text-right">
-              <p className="num whitespace-nowrap text-body font-semibold">{formatMoney(i.total, i.currency, intl)}</p>
-              <p className={cn("text-meta @xl:hidden", textTone[line.tone])}>{line.text}</p>
-            </div>
+            <span className="num text-right text-control font-medium whitespace-nowrap">{formatMoney(i.total, i.currency, intl)}</span>
 
             <div className="relative z-10 hidden justify-end @xl:flex">
               {i.state === "issued" && (
-                <IconButton asChild label={t("invoices-download-pdf")} className="text-faint opacity-0 focus-visible:opacity-100 group-hover:opacity-100">
+                <IconButton asChild label={t("invoices-download-pdf")} className="size-6 text-faint opacity-0 focus-visible:opacity-100 group-hover:opacity-100">
                   <a href={`/invoices/${i.id}/pdf?download`}>
                     <Download />
                   </a>

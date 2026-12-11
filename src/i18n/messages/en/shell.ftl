@@ -6,6 +6,7 @@ app-description = Self-hosted invoicing, payments and declarations for independe
 nav-main = Main
 nav-finance = Finance
 nav-overview = Overview
+nav-time = Time
 nav-invoices = Invoices
 nav-clients = Clients
 nav-revenue = Revenue

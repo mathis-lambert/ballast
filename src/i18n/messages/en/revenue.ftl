@@ -1,16 +1,6 @@
 ## revenue — English
 
 revenue-title = Revenue
-revenue-received-in = received in { $year }
-revenue-declarations-late = { $count ->
-    [one] { $count } declaration late
-   *[other] { $count } declarations late
- }
-revenue-declarations-to-file = { $count ->
-    [one] { $count } declaration to file
-   *[other] { $count } declarations to file
- }
-revenue-declarations-up-to-date = declarations up to date
 revenue-year-label = Year
 revenue-view-label = Revenue view
 revenue-tab-summary = Summary
@@ -61,7 +51,6 @@ revenue-stat-received-real = Payments, excl. VAT
 revenue-stat-invoiced = Invoiced
 revenue-stat-invoiced-note = Excl. VAT, at ECB rates
 revenue-stat-hours = Hours billed
-revenue-stat-hours-none = No hourly lines
 revenue-stat-hours-rate = { $rate } per hour on average
 revenue-stat-contributions = Contributions
 revenue-stat-contributions-note = Estimated on what you received

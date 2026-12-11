@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildInvoiceDocument, type BusinessProfileInput, type ClientProfileInput, type DraftInput } from "@/core/document/build";
 import { esc, formatIban, renderInvoiceHtml } from "@/core/document/render-html";
 import { DEFAULT_MENTIONS } from "@/core/tax/regimes";
-import { groupTimeitSessions, parseTimeitCsv } from "@/core/integrations/timeit";
 
 const business: BusinessProfileInput = {
   legalName: "Jane Doe",
@@ -110,28 +109,3 @@ describe("document", () => {
   });
 });
 
-describe("timeit import", () => {
-  const csv = [
-    "Client,Projet,Activité,Début ISO 8601,Fin ISO 8601,Secondes dans la période,Facturable,Devise d’origine,Tarif horaire,Cotisations %,Impôts %",
-    "Acme,Frontend,Dashboard,2026-11-03T09:00:00Z,2026-11-03T11:00:00Z,7200,oui,DKK,600,0,0",
-    'Acme,Frontend,"Fix, then ship",2026-11-04T09:00:00Z,2026-11-04T09:30:00Z,1800,oui,DKK,600,0,0',
-    "Acme,Agents,'-reranker,2026-11-05T09:00:00Z,2026-11-05T10:00:01Z,3601,oui,DKK,600,0,0",
-    "Acme,Agents,Lunch,2026-11-05T12:00:00Z,2026-11-05T13:00:00Z,3600,non,DKK,600,0,0",
-  ].join("\r\n");
-
-  it("groups billable sessions per project", () => {
-    const groups = groupTimeitSessions(parseTimeitCsv(csv));
-    expect(groups).toHaveLength(2);
-    const frontend = groups.find((g) => g.project === "Frontend")!;
-    expect(frontend.hours).toBe("2.50");
-    expect(frontend.tasks).toEqual(["Dashboard", "Fix, then ship"]);
-    const agents = groups.find((g) => g.project === "Agents")!;
-    expect(agents.hours).toBe("1.00");
-    expect(agents.tasks).toEqual(["-reranker"]);
-    expect(agents.hourlyRate).toBe("600");
-  });
-
-  it("rejects other files", () => {
-    expect(() => parseTimeitCsv("a,b\n1,2")).toThrow(/Timeit/);
-  });
-});

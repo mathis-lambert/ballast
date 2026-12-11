@@ -64,7 +64,7 @@ export interface EntryFilters {
 
 export async function listEntries(db: DbOrTx, filters: EntryFilters = {}) {
   return db
-    .select({ entry: timeEntries, projectName: projects.name, clientId: projects.clientId, clientName: sql<string>`coalesce(${clients.displayName}, ${clients.legalName})` })
+    .select({ entry: timeEntries, projectName: projects.name, projectColor: projects.color, clientId: projects.clientId, clientName: sql<string>`coalesce(${clients.displayName}, ${clients.legalName})` })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
@@ -85,6 +85,9 @@ export async function listEntries(db: DbOrTx, filters: EntryFilters = {}) {
 async function valuesFor(db: DbOrTx, input: TimeEntryInput, current?: TimeEntry) {
   const project = await getProject(db, input.projectId);
   if (project.archivedAt && project.id !== current?.projectId) throw new UserError("errors-project-archived");
+  // Same margin as the integrity trigger, said in the interface's words before it refuses.
+  const limit = Date.now() + 5 * 60_000;
+  if (input.startedAt.getTime() > limit || (input.endedAt && input.endedAt.getTime() > limit)) throw new UserError("errors-time-future");
   const prefs = await getPreferences(db);
   // A session keeps its rate unless it moves to another project or the client sends one.
   const keep = current && current.projectId === input.projectId;

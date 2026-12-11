@@ -1,4 +1,4 @@
-import { BookText, FileText, LayoutGrid, Scale, Users, type LucideIcon } from "lucide-react";
+import { BookText, Clock, FileText, LayoutGrid, Scale, Users, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -17,6 +17,7 @@ export const NAV: { label: string | null; items: NavItem[] }[] = [
     label: null,
     items: [
       { href: "/", label: "nav-overview", icon: LayoutGrid, count: null },
+      { href: "/time", label: "nav-time", icon: Clock, count: null, keywords: ["timer", "hours", "heures", "temps", "timesheet"] },
       { href: "/invoices", label: "nav-invoices", icon: FileText, count: "invoices" },
       { href: "/clients", label: "nav-clients", icon: Users, count: null },
     ],

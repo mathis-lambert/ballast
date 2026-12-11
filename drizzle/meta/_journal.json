@@ -36,6 +36,13 @@
       "when": 1796939839618,
       "tag": "0004_time_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796945150790,
+      "tag": "0005_client_identity",
+      "breakpoints": true
     }
   ]
 }

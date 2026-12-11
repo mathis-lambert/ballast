@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import type { DbOrTx } from "./db/client";
 import { files } from "./db/schema";
 import { env } from "./env";
-import { NotFoundError } from "./errors";
+import { NotFoundError, UserError } from "./errors";
 
 export interface BlobStore {
   put(key: string, data: Uint8Array): Promise<void>;
@@ -50,6 +50,8 @@ export type FileKind = StoredFile["kind"];
 
 export const ALLOWED_UPLOADS: Record<string, string[]> = {
   logo: ["image/png", "image/jpeg", "image/svg+xml", "image/webp"],
+  /** Site icons come as .ico and .gif too. */
+  client_logo: ["image/png", "image/jpeg", "image/svg+xml", "image/webp", "image/x-icon", "image/gif"],
   receipt: ["application/pdf", "image/png", "image/jpeg"],
   original_pdf: ["application/pdf"],
   attachment: ["application/pdf", "image/png", "image/jpeg"],
@@ -62,6 +64,8 @@ export function sniffContentType(data: Uint8Array): string | null {
   if (head[0] === 0x89 && head.subarray(1, 4).toString("latin1") === "PNG") return "image/png";
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
   if (head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (head.subarray(0, 4).toString("latin1") === "GIF8") return "image/gif";
+  if (head[0] === 0 && head[1] === 0 && head[2] === 1 && head[3] === 0) return "image/x-icon";
   const text = Buffer.from(data.subarray(0, 512)).toString("utf8").trimStart();
   if (text.startsWith("<svg") || (text.startsWith("<?xml") && text.includes("<svg"))) return "image/svg+xml";
   return null;
@@ -104,4 +108,15 @@ export async function readFileById(db: DbOrTx, id: string): Promise<{ file: Stor
   const actual = createHash("sha256").update(data).digest("hex");
   if (actual !== file.sha256) throw new Error(`Integrity check failed for file ${id}`);
   return { file, data };
+}
+
+/**
+ * The type of an image to store as a logo, from its bytes, or a UserError: not an allowed image, or
+ * an SVG carrying script.
+ */
+export function imageType(data: Uint8Array, kind: "logo" | "client_logo"): string {
+  const type = sniffContentType(data);
+  if (!type || !ALLOWED_UPLOADS[kind]!.includes(type)) throw new UserError("settings-error-logo-type");
+  if (type === "image/svg+xml" && /<script|on\w+=|javascript:/i.test(Buffer.from(data).toString("utf8"))) throw new UserError("settings-error-logo-script");
+  return type;
 }

@@ -1,16 +1,6 @@
 ## revenue — Français
 
 revenue-title = Chiffre d’affaires
-revenue-received-in = encaissés en { $year }
-revenue-declarations-late = { $count ->
-    [one] { $count } déclaration en retard
-   *[other] { $count } déclarations en retard
- }
-revenue-declarations-to-file = { $count ->
-    [one] { $count } déclaration à faire
-   *[other] { $count } déclarations à faire
- }
-revenue-declarations-up-to-date = déclarations à jour
 revenue-year-label = Année
 revenue-view-label = Vue du chiffre d’affaires
 revenue-tab-summary = Synthèse
@@ -61,7 +51,6 @@ revenue-stat-received-real = Paiements, hors TVA
 revenue-stat-invoiced = Facturé
 revenue-stat-invoiced-note = Hors TVA, aux taux de la BCE
 revenue-stat-hours = Heures facturées
-revenue-stat-hours-none = Aucune ligne horaire
 revenue-stat-hours-rate = { $rate } de l’heure en moyenne
 revenue-stat-contributions = Cotisations
 revenue-stat-contributions-note = Estimées sur ce que vous avez encaissé

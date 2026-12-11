@@ -19,7 +19,7 @@ export default async function NewClientPage() {
   return (
     <div className="max-w-[920px]">
       <PageHeader title={t("clients-new")} back={{ href: "/clients", label: t("clients-title") }} />
-      <ClientForm action={createClientAction} sellerVatFranchise={profile?.vatFranchise ?? true} submitLabel={t("clients-create")} />
+      <ClientForm part="new" action={createClientAction} sellerVatFranchise={profile?.vatFranchise ?? true} submitLabel={t("clients-create")} />
     </div>
   );
 }

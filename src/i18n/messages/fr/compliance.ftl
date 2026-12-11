@@ -3,15 +3,6 @@
 
 compliance-title = Fiscalité et obligations
 compliance-filed = Déposée
-compliance-nothing-to-file = Rien à déclarer pour l’instant.
-compliance-to-file = { $count ->
-    [one] { $count } déclaration à faire
-   *[other] { $count } déclarations à faire
- }
-compliance-to-check = { $count ->
-    [one] { $count } numéro de TVA à vérifier
-   *[other] { $count } numéros de TVA à vérifier
- }
 compliance-obligations = Obligations
 
 # Cartes des obligations.
@@ -71,8 +62,6 @@ compliance-vat-recent = Réponses récentes
 compliance-noun-answer = réponse
 compliance-noun-answers = réponses
 compliance-vat-ref = réf.
-compliance-vat-ref-label = le numéro de consultation
-
 # Réforme de la facturation électronique.
 compliance-einvoicing-section = Réforme de la facturation électronique
 compliance-einvoicing-section-description = Calendrier publié par la DGFiP (FAQ du 1er septembre 2026). Les dates peuvent encore changer : vérifiez sur impots.gouv.fr.

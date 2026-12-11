@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { cache } from "react";
 import type { BusinessProfileInput } from "@/core/document/build";
 import type { LegalMention } from "@/core/tax/regimes";
@@ -120,7 +120,8 @@ export async function savePreferences(
 }
 
 export async function listSeries(db: DbOrTx) {
-  const series = await db.select().from(documentSeries).orderBy(documentSeries.kind);
+  // Invoices first: the series people look for.
+  const series = await db.select().from(documentSeries).orderBy(desc(documentSeries.kind));
   const counters = await db.select().from(seriesCounters);
   return series.map((s) => ({ ...s, counters: counters.filter((c) => c.seriesId === s.id) }));
 }

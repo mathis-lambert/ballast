@@ -17,7 +17,8 @@ import { attachDesReceiptAction, markDesFiledAction } from "../../actions";
 import { ListEmpty } from "@/components/app/data/list-empty";
 import { boxClass } from "@/components/app/layout/styles";
 import { ActionForm, SubmitButton } from "@/components/form/action-form";
-import { TextAreaField, TextField } from "@/components/form/fields";
+import { HintIcon, TextAreaField, TextField } from "@/components/form/fields";
+import { Hint } from "@/components/app/data/hint";
 import { PageHeader } from "@/components/app/layout/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -59,15 +60,10 @@ export default async function DesPage({ params }: PageProps<"/compliance/des/[pe
         back={{ href: "/compliance", label: t("compliance-title") }}
         title={t("compliance-des-heading", { month: monthLabel(period, locale) })}
         description={
-          <span className="flex flex-wrap items-center gap-x-2">
-            <span className={cn("flex items-center gap-1.5 font-medium", status.tone)}>
-              <StatusIcon className="size-3.5" strokeWidth={2.2} />
-              {status.text}
-            </span>
-            <span>
-              <span className="hidden @xl:inline">· </span>{t("compliance-des-deadline", { date: formatDate(view.deadline, locale) })}
-            </span>
-          </span>
+          <Hint hint={t("compliance-des-deadline", { date: formatDate(view.deadline, locale) })} className={cn("inline-flex items-center gap-1.5 font-medium", status.tone)}>
+            <StatusIcon className="size-3.5" strokeWidth={2.2} />
+            {status.text}
+          </Hint>
         }
         actions={
           <>
@@ -208,10 +204,10 @@ export default async function DesPage({ params }: PageProps<"/compliance/des/[pe
                 <TextField name="filedAt" type="date" label={t("compliance-des-filed-at")} defaultValue={today} />
                 <TextField type="file" name="receipt" label={t("compliance-des-receipt")} accept="application/pdf,image/png,image/jpeg" hint={t("compliance-des-receipt-hint")} />
                 <TextAreaField name="notes" label={t("compliance-des-notes")} rows={2} />
-                <div>
+                <div className="flex items-center gap-2">
                   <SubmitButton>{t("compliance-des-mark-filed")}</SubmitButton>
+                  <HintIcon hint={t("compliance-des-frozen-note")} />
                 </div>
-                <p className="text-meta text-faint">{t("compliance-des-frozen-note")}</p>
               </ActionForm>
             )}
           </div>
@@ -226,9 +222,9 @@ function Step({ n, title, description, children }: { n: number; title: string; d
     <li className="flex flex-col gap-3">
       <div className="flex gap-2.5">
         <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-primary text-micro font-semibold text-primary-foreground">{n}</span>
-        <div>
+        <div className="flex items-center gap-1.5">
           <h2 className="text-body font-semibold">{title}</h2>
-          <p className="text-small text-muted-foreground">{description}</p>
+          <HintIcon hint={description} />
         </div>
       </div>
       {children}

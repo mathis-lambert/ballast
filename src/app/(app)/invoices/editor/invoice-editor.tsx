@@ -2,14 +2,15 @@
 
 import { boxClass } from "@/components/app/layout/styles";
 import { ActionBar } from "@/components/app/actions/action-bar";
-import { ArrowDown, ArrowUp, FileUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Clock, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { buildInvoiceDocument, type BusinessProfileInput, type ClientProfileInput, type DraftInput } from "@/core/document/build";
 import { addDays, endOfMonth, isIsoDate } from "@/core/dates";
 import { calculateTotals } from "@/core/invoice/calculate";
-import { groupTimeitSessions, parseTimeitCsv, TimeitError, type TimeitGroup } from "@/core/integrations/timeit";
+import type { Timesheet } from "@/core/document/types";
+import { InvoiceTimeDialog } from "@/components/time/invoice-time-dialog";
 import { formatMoney, formatQuantity, isDecimal, sum } from "@/core/money";
 import { CURRENCIES } from "@/core/countries";
 import { REGIME_RULES, TAX_REGIMES, type LegalMention, type TaxRegime } from "@/core/tax/regimes";
@@ -40,6 +41,9 @@ export interface EditorClient {
   vatRate: string;
   paymentTermsDays: number;
   defaultDescription: string | null;
+  timesheetAnnex: boolean;
+  /** Tracked hours not invoiced yet, offered as a draft of their own. */
+  unbilled: { hours: string; from: string; to: string } | null;
 }
 
 export interface EditorLine {
@@ -67,6 +71,8 @@ export interface EditorState {
   paymentTermsDays: number;
   paymentTerms: string;
   notes: string;
+  /** Attach the timesheet of the linked sessions (only shown when sessions are linked). */
+  includeTimesheet: boolean;
   lines: EditorLine[];
 }
 
@@ -89,6 +95,7 @@ function toPayload(s: EditorState) {
     paymentTermsDays: s.paymentTermsDays,
     paymentTerms: s.paymentTerms || null,
     notes: s.notes || null,
+    includeTimesheet: s.includeTimesheet,
     lines: s.lines.map((l) => ({
       description: l.description,
       workOrder: l.workOrder || null,
@@ -112,6 +119,7 @@ export function InvoiceEditor({
   today,
   creditedInvoice,
   mode = "edit",
+  timesheet = null,
 }: {
   invoiceId: string | null;
   kind: "invoice" | "credit_note";
@@ -122,6 +130,8 @@ export function InvoiceEditor({
   today: string;
   creditedInvoice: { number: string; issueDate: string } | null;
   mode?: "edit" | "import";
+  /** The sessions this draft bills, for the annex option and its preview. */
+  timesheet?: Timesheet | null;
 }) {
   const { t, intl } = useI18n();
   const router = useRouter();
@@ -215,8 +225,9 @@ export function InvoiceEditor({
       })),
       creditedInvoice,
     };
-    return buildInvoiceDocument(draft, business, client.profile, mentions);
-  }, [state, client, business, mentions, kind, creditedInvoice, today, mode, importNumber]);
+    const built = buildInvoiceDocument(draft, business, client.profile, mentions);
+    return timesheet && state.includeTimesheet ? { ...built, version: 2 as const, timesheet } : built;
+  }, [state, client, business, mentions, kind, creditedInvoice, today, mode, importNumber, timesheet]);
 
   function handle<T>(result: ActionResult<T>, onOk: (data: T) => void) {
     if (result.ok) {
@@ -295,7 +306,7 @@ export function InvoiceEditor({
         <div className={cn("flex min-w-0 flex-col gap-9", view === "preview" && "hidden @4xl:flex")}>
           {mode === "import" && (
             <Group title={t("invoices-editor-original")}>
-              <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2">
                 <FormField label={t("invoices-editor-number")} error={err("number")} hint={t("invoices-editor-number-hint")}>
                   <Input value={importNumber} onChange={(e) => setImportNumber(e.target.value)} placeholder={t("invoices-editor-number-placeholder")} className="num" />
                 </FormField>
@@ -307,8 +318,8 @@ export function InvoiceEditor({
           )}
 
           <Group title={isCredit ? t("invoices-credit-note") : t("invoices-editor-client-period")}>
-            <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
-              <FormField label={t("invoices-editor-client")} error={err("clientId")} className="@xl:col-span-2">
+            <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2">
+              <FormField label={t("invoices-editor-client")} error={err("clientId")} className="@sm:col-span-2">
                 <SelectInput value={state.clientId || undefined} onValueChange={selectClient} disabled={isCredit} placeholder={t("invoices-editor-client-placeholder")} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
               </FormField>
               {!isCredit && (
@@ -345,25 +356,36 @@ export function InvoiceEditor({
 
           <Group
             title={t("invoices-editor-services")}
-            actions={!isCredit && <TimeitImport client={client} onAdd={(lines, replace) => update({ lines: replace ? lines : [...state.lines, ...lines] })} />}
+            actions={
+              !isCredit &&
+              !invoiceId &&
+              mode === "edit" &&
+              client?.unbilled && (
+                <InvoiceTimeDialog client={{ id: client.id, name: client.name, timesheetAnnex: client.timesheetAnnex }} from={client.unbilled.from} to={client.unbilled.to} today={today}>
+                  <Button size="sm" variant="ghost">
+                    <Clock /> {t("invoices-editor-tracked", { hours: formatQuantity(client.unbilled.hours, 2, intl) })}
+                  </Button>
+                </InvoiceTimeDialog>
+              )
+            }
           >
             <ol className="flex flex-col gap-3">
               {state.lines.map((line, index) => (
                 <li key={line.key} className={cn(boxClass, "p-3.5")}>
                   <div className="grid grid-cols-6 gap-3">
-                    <FormField label={t("invoices-editor-description")} error={err(`lines.${index}.description`)} className="col-span-6 @xl:col-span-4">
+                    <FormField label={t("invoices-editor-description")} error={err(`lines.${index}.description`)} className="col-span-6 @md:col-span-4">
                       <Input value={line.description} onChange={(e) => updateLine(line.key, { description: e.target.value })} />
                     </FormField>
-                    <FormField label={t("invoices-editor-work-order")} className="col-span-6 @xl:col-span-2">
+                    <FormField label={t("invoices-editor-work-order")} className="col-span-6 @md:col-span-2">
                       <Input value={line.workOrder} onChange={(e) => updateLine(line.key, { workOrder: e.target.value })} placeholder={t("invoices-editor-work-order-placeholder")} />
                     </FormField>
                     <FormField label={line.unit === "hour" ? t("invoices-editor-hours") : line.unit === "day" ? t("invoices-editor-days") : t("invoices-editor-quantity")} error={err(`lines.${index}.quantity`)} className="col-span-2">
                       <Input inputMode="decimal" className="num text-right" value={line.quantity} onChange={(e) => updateLine(line.key, { quantity: e.target.value })} />
                     </FormField>
-                    <FormField label={t("invoices-editor-unit")} className="col-span-2 @xl:col-span-1">
+                    <FormField label={t("invoices-editor-unit")} className="col-span-2 @md:col-span-1">
                       <SelectInput value={line.unit} onValueChange={(v) => updateLine(line.key, { unit: v as EditorLine["unit"] })} options={[{ value: "hour", label: t("invoices-unit-hour") }, { value: "day", label: t("invoices-unit-day") }, { value: "unit", label: t("invoices-unit-unit") }]} />
                     </FormField>
-                    <FormField label={t("invoices-editor-rate", { currency: state.currency })} error={err(`lines.${index}.unitPrice`)} className="col-span-2 @xl:col-span-3">
+                    <FormField label={t("invoices-editor-rate", { currency: state.currency })} error={err(`lines.${index}.unitPrice`)} className="col-span-2 @md:col-span-3">
                       <Input inputMode="decimal" className="num text-right" value={line.unitPrice} onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })} />
                     </FormField>
                     <FormField label={t("invoices-editor-tasks")} hint={t("invoices-editor-tasks-hint")} className="col-span-6">
@@ -405,7 +427,7 @@ export function InvoiceEditor({
           </Group>
 
           <Group title={t("invoices-editor-terms")}>
-            <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2">
               <FormField label={t("invoices-editor-reference")} hint={t("invoices-editor-reference-hint")}>
                 <Input value={state.reference} onChange={(e) => update({ reference: e.target.value })} />
               </FormField>
@@ -420,7 +442,7 @@ export function InvoiceEditor({
                   <Input type="number" min={0} max={365} value={state.paymentTermsDays} onChange={(e) => update({ paymentTermsDays: Number(e.target.value) || 0 })} />
                 </FormField>
               )}
-              <FormField label={t("invoices-editor-regime")} className="@xl:col-span-2">
+              <FormField label={t("invoices-editor-regime")} className="@sm:col-span-2">
                 <SelectInput value={state.taxRegime} onValueChange={(v) => update({ taxRegime: v as TaxRegime })} options={TAX_REGIMES.map((r) => ({ value: r, label: taxRegimeLabel(t, r) }))} />
               </FormField>
               {chargesVat && (
@@ -429,13 +451,19 @@ export function InvoiceEditor({
                 </FormField>
               )}
               {!isCredit && (
-                <FormField label={t("invoices-editor-payment-text")} hint={t("invoices-editor-payment-text-hint")} className="@xl:col-span-2">
+                <FormField label={t("invoices-editor-payment-text")} hint={t("invoices-editor-payment-text-hint")} className="@sm:col-span-2">
                   <Textarea rows={2} value={state.paymentTerms} onChange={(e) => update({ paymentTerms: e.target.value })} />
                 </FormField>
               )}
-              <FormField label={t("invoices-editor-notes")} hint={t("invoices-editor-notes-hint")} className="@xl:col-span-2">
+              <FormField label={t("invoices-editor-notes")} hint={t("invoices-editor-notes-hint")} className="@sm:col-span-2">
                 <Textarea rows={2} value={state.notes} onChange={(e) => update({ notes: e.target.value })} />
               </FormField>
+              {timesheet && !isCredit && (
+                <Label className="text-control font-normal text-foreground @sm:col-span-2">
+                  <Checkbox checked={state.includeTimesheet} onCheckedChange={(v) => update({ includeTimesheet: v === true })} />
+                  {t("invoices-editor-timesheet", { sessions: timesheet.rows.length, hours: formatQuantity(timesheet.totalHours, 2, intl) })}
+                </Label>
+              )}
             </div>
             {client && state.taxRegime === "eu_reverse_charge" && !client.profile.vatNumber && (
               <Alert variant="bad">{t("invoices-editor-reverse-charge-vat")}</Alert>
@@ -545,102 +573,5 @@ function ConfirmIssue({ pending, onConfirm, kind, total, clientName }: { pending
         </Button>
       </DialogFooter>
     </DialogContent>
-  );
-}
-
-function TimeitImport({ client, onAdd }: { client: EditorClient | null; onAdd: (lines: EditorLine[], replace: boolean) => void }) {
-  const { t } = useI18n();
-  const [groups, setGroups] = useState<TimeitGroup[] | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [replace, setReplace] = useState(true);
-  const input = useRef<HTMLInputElement>(null);
-
-  async function onFile(file: File) {
-    try {
-      const parsed = groupTimeitSessions(parseTimeitCsv(await file.text()));
-      if (parsed.length === 0) return toast.error(t("invoices-timeit-none"));
-      setGroups(parsed);
-      setSelected(new Set(parsed.map((_, i) => i)));
-    } catch (error) {
-      toast.error(error instanceof TimeitError ? t(error.id) : t("errors-unexpected"));
-    }
-  }
-
-  return (
-    <>
-      <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
-      <Button size="sm" variant="ghost" onClick={() => input.current?.click()}>
-        <FileUp /> {t("invoices-timeit-import")}
-      </Button>
-      <Dialog open={groups !== null} onOpenChange={(o) => !o && setGroups(null)}>
-        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-[560px]">
-          <DialogHeader>
-            <DialogTitle>{t("invoices-timeit-import")}</DialogTitle>
-            <DialogDescription>{t("invoices-timeit-description")}</DialogDescription>
-          </DialogHeader>
-          <ul className="flex flex-col divide-y overflow-y-auto">
-            {groups?.map((g, i) => (
-              <li key={i}>
-                <label className="flex cursor-pointer items-start gap-3 py-2.5">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={selected.has(i)}
-                    onCheckedChange={(checked) => {
-                      const next = new Set(selected);
-                      if (checked === true) next.add(i);
-                      else next.delete(i);
-                      setSelected(next);
-                    }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex justify-between gap-3 text-control">
-                      <span className="font-medium">
-                        {g.project} <span className="font-normal text-muted-foreground">· {g.client}</span>
-                      </span>
-                      <span className="num">{t("invoices-timeit-hours", { hours: g.hours })}</span>
-                    </span>
-                    <span className="block text-meta text-muted-foreground">
-                      {t("invoices-timeit-sessions", { count: g.sessions })} · {g.from} → {g.to}
-                      {g.currency && client && g.currency !== client.currency && ` · ${t("invoices-timeit-tracked-in", { currency: g.currency })}`}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          <Label className="text-control font-normal text-foreground">
-            <Checkbox checked={replace} onCheckedChange={(checked) => setReplace(checked === true)} />
-            {t("invoices-timeit-replace")}
-          </Label>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="secondary">{t("action-cancel")}</Button>
-            </DialogClose>
-            <Button
-             
-              disabled={selected.size === 0}
-              onClick={() => {
-                const lines = (groups ?? [])
-                  .filter((_, i) => selected.has(i))
-                  .map<EditorLine>((g) => ({
-                    key: lineKey(),
-                    description: client?.defaultDescription || "Consulting services",
-                    workOrder: g.project,
-                    tasks: g.tasks.join("\n"),
-                    quantity: g.hours,
-                    unit: "hour",
-                    unitPrice: g.hourlyRate && (!client || g.currency === client.currency) ? g.hourlyRate : (client?.hourlyRate ?? "0"),
-                  }));
-                onAdd(lines, replace);
-                setGroups(null);
-                toast.success(t("invoices-timeit-imported", { count: lines.length }));
-              }}
-            >
-              {t("invoices-timeit-add", { count: selected.size })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

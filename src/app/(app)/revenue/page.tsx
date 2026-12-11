@@ -76,8 +76,7 @@ type Tab = (typeof TABS)[number][0];
 
 export default async function RevenuePage({ searchParams }: PageProps<"/revenue">) {
   await requireUser();
-  const { t, locale, intl } = await getI18n();
-  const whole = wholeIn(intl);
+  const { t, locale } = await getI18n();
   const params = await searchParams;
   const [prefs, profile] = await Promise.all([getPreferences(db()), getBusinessProfile(db())]);
   const today = todayIn(prefs.timezone);
@@ -131,18 +130,6 @@ export default async function RevenuePage({ searchParams }: PageProps<"/revenue"
       <PageHeader
         className="mb-0"
         title={t("revenue-title")}
-        description={
-          <>
-            <span className="num font-medium text-foreground">{whole(received)}</span> {t("revenue-received-in", { year })}
-            {late > 0 ? (
-              <span className="text-bad"> · {t("revenue-declarations-late", { count: late })}</span>
-            ) : todo.length > 0 ? (
-              <> · {t("revenue-declarations-to-file", { count: todo.length })}</>
-            ) : rows.length > 0 ? (
-              <> · {t("revenue-declarations-up-to-date")}</>
-            ) : null}
-          </>
-        }
         actions={years.length > 1 && <SegmentedNav label={t("revenue-year-label")} items={years.map((y) => ({ href: href({ year: y }), label: y, active: y === year }))} />}
       />
 
@@ -264,15 +251,16 @@ async function SummaryTab({
           <Stat
             label={t("revenue-stat-received")}
             value={whole(received)}
-            note={fees !== "0.00" ? t("revenue-stat-received-fees", { fees: formatMoney(fees, "EUR", intl) }) : micro ? t("revenue-stat-received-micro") : t("revenue-stat-received-real")}
+            note={fees !== "0.00" ? t("revenue-stat-received-fees", { fees: formatMoney(fees, "EUR", intl) }) : undefined}
+            hint={micro ? t("revenue-stat-received-micro") : t("revenue-stat-received-real")}
           />
-          <Stat label={t("revenue-stat-invoiced")} value={whole(invoiced)} note={t("revenue-stat-invoiced-note")} />
+          <Stat label={t("revenue-stat-invoiced")} value={whole(invoiced)} hint={t("revenue-stat-invoiced-note")} />
           <Stat
             label={t("revenue-stat-hours")}
             value={hours.eq("0") ? "—" : formatQuantity(hours.toFixed(2), 2, intl)}
-            note={hours.eq("0") ? t("revenue-stat-hours-none") : t("revenue-stat-hours-rate", { rate: formatMoney(dec(invoiced).div(hours).toFixed(2), "EUR", intl) })}
+            note={hours.eq("0") ? undefined : t("revenue-stat-hours-rate", { rate: formatMoney(dec(invoiced).div(hours).toFixed(2), "EUR", intl) })}
           />
-          {micro && <Stat label={t("revenue-stat-contributions")} value={whole(contributions.total)} note={t("revenue-stat-contributions-note")} />}
+          {micro && <Stat label={t("revenue-stat-contributions")} value={whole(contributions.total)} hint={t("revenue-stat-contributions-note")} />}
         </StatGrid>
 
         {micro && (

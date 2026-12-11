@@ -1,8 +1,10 @@
 /** Time tracking arithmetic: durations, days in the business time zone, rounding, volumes, invoice lines. */
 import { describe, expect, it } from "vitest";
 import { budgetUsage, contractOn, periodBounds, type ContractTerms } from "@/core/time/contracts";
-import { entryDay, entrySeconds, roundHours } from "@/core/time/entries";
+import { clockLabel, durationLabel, entryDay, entrySeconds, roundHours } from "@/core/time/entries";
 import { buildTimeInvoice, type BillableEntry } from "@/core/time/billing";
+import { fromWallClock, offsetMinutes, spanFromWallClock, wallClock, weekOf } from "@/core/time/zone";
+import { isWeekday, paceOf, workingDays } from "@/core/time/pace";
 
 const at = (iso: string) => new Date(iso);
 
@@ -12,9 +14,17 @@ describe("entries", () => {
     expect(entrySeconds({ startedAt: at("2026-11-03T09:00:00Z"), endedAt: null }, at("2026-11-03T09:00:42Z"))).toBe(42);
   });
 
-  it("puts a session on the day it started in the business time zone", () => {
-    expect(entryDay({ startedAt: at("2026-11-30T23:30:00Z") }, "Europe/Paris")).toBe("2026-12-01");
-    expect(entryDay({ startedAt: at("2026-11-30T23:30:00Z") }, "UTC")).toBe("2026-11-30");
+  it("puts a session on the working day it started, 05:00 to 05:00 in the business time zone", () => {
+    // 22:30 in UTC, 23:30 in Paris: the same evening either way.
+    expect(entryDay({ startedAt: at("2026-11-30T22:30:00Z") }, "Europe/Paris")).toBe("2026-11-30");
+    // 00:30 and 04:59 in Paris: still the evening before.
+    expect(entryDay({ startedAt: at("2026-11-30T23:30:00Z") }, "Europe/Paris")).toBe("2026-11-30");
+    expect(entryDay({ startedAt: at("2026-12-01T03:59:00Z") }, "Europe/Paris")).toBe("2026-11-30");
+    // 05:00 in Paris starts the new day; in UTC the same instant is 04:00, the night before.
+    expect(entryDay({ startedAt: at("2026-12-01T04:00:00Z") }, "Europe/Paris")).toBe("2026-12-01");
+    expect(entryDay({ startedAt: at("2026-12-01T04:00:00Z") }, "UTC")).toBe("2026-11-30");
+    // The night clocks go forward: 05:30 summer time is 03:30 UTC, and 5 hours back would be the day before.
+    expect(entryDay({ startedAt: at("2026-03-29T03:30:00Z") }, "Europe/Paris")).toBe("2026-03-29");
   });
 
   it("rounds hours once, exactly, to the hundredth or to the quarter", () => {
@@ -112,5 +122,64 @@ describe("buildTimeInvoice", () => {
     const earlier = buildTimeInvoice([sessions[1]!], { ...base, contracts: [contract({ overLimit: "not_billable" })], alreadyUsed: { "c1:2026-11-01": 40 * 3600 } });
     expect(earlier.lines).toEqual([]);
     expect(earlier.excludedIds).toEqual(["b"]);
+  });
+});
+
+describe("zone", () => {
+  const paris = "Europe/Paris";
+  it("reads the wall clock of an instant in the business time zone", () => {
+    expect(wallClock(at("2026-11-30T23:30:00Z"), paris)).toEqual({ day: "2026-12-01", minutes: 30 });
+    expect(offsetMinutes(at("2026-07-01T12:00:00Z"), paris)).toBe(120);
+    expect(offsetMinutes(at("2026-01-01T12:00:00Z"), paris)).toBe(60);
+  });
+
+  it("turns a day and a minute back into the instant, across clock changes", () => {
+    expect(fromWallClock("2026-12-01", 9 * 60, paris).toISOString()).toBe("2026-12-01T08:00:00.000Z");
+    expect(fromWallClock("2026-07-01", 9 * 60, paris).toISOString()).toBe("2026-07-01T07:00:00.000Z");
+    // 29 March 2026: 02:30 doesn't exist in Paris; the day still starts at its midnight.
+    expect(fromWallClock("2026-03-29", 0, paris).toISOString()).toBe("2026-03-28T23:00:00.000Z");
+    expect(fromWallClock("2026-03-29", 4 * 60, paris).toISOString()).toBe("2026-03-29T02:00:00.000Z");
+    // 25 October 2026: 02:30 happens twice; the first one is meant.
+    expect(fromWallClock("2026-10-25", 150, paris).toISOString()).toBe("2026-10-25T00:30:00.000Z");
+  });
+
+  it("lists the week of a day, Monday first", () => {
+    expect(weekOf("2026-12-10")).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]);
+  });
+});
+
+
+describe("pace", () => {
+  it("counts working days without weekends and French holidays", () => {
+    // December 2026: 23 weekdays, Christmas (Friday 25) off.
+    expect(workingDays("2026-12-01", "2026-12-31")).toBe(22);
+    expect(isWeekday("2026-12-25")).toBe(false);
+  });
+
+  it("projects the period at the current rhythm", () => {
+    // 10 December: 8 working days elapsed of 22; 40 h so far.
+    const p = paceOf({ from: "2026-12-01", to: "2026-12-31" }, "2026-12-10", 40 * 3600, { EUR: "3800.00" })!;
+    expect([p.elapsed, p.remaining, p.projectedSeconds / 3600, p.projectedValue.EUR]).toEqual([8, 14, 110, "10450.00"]);
+    expect(paceOf({ from: "2026-11-01", to: "2026-11-30" }, "2026-12-10", 3600, {})).toBeNull();
+  });
+});
+
+describe("calendar spans", () => {
+  const tz = "Europe/Paris";
+  it("runs past midnight, drawn on its evening or with an end before the start", () => {
+    const late = spanFromWallClock("2026-12-08", 23 * 60, 25 * 60 + 20, tz);
+    expect([late.startedAt.toISOString(), late.endedAt.toISOString()]).toEqual(["2026-12-08T22:00:00.000Z", "2026-12-09T00:20:00.000Z"]);
+    const wrapped = spanFromWallClock("2026-12-08", 22 * 60, 60, tz);
+    expect(wrapped.endedAt.toISOString()).toBe("2026-12-09T00:00:00.000Z");
+    // Drawn after midnight on the evening before: the next calendar day.
+    expect(spanFromWallClock("2026-12-08", 25 * 60, 26 * 60, tz).startedAt.toISOString()).toBe("2026-12-09T00:00:00.000Z");
+  });
+  it("counts calendar days across a clock change, not 24 hours", () => {
+    // Night of 24 to 25 October 2026: clocks go back at 03:00, the night lasts an hour more.
+    const night = spanFromWallClock("2026-10-24", 22 * 60, 6 * 60, tz);
+    expect((night.endedAt.getTime() - night.startedAt.getTime()) / 3_600_000).toBe(9);
+  });
+  it("labels lengths and running clocks", () => {
+    expect([durationLabel(5400), durationLabel(3900), durationLabel(7200), durationLabel(59), clockLabel(3725), clockLabel(125)]).toEqual(["1 h 30", "1 h 05", "2 h", "1 min", "1:02:05", "2:05"]);
   });
 });

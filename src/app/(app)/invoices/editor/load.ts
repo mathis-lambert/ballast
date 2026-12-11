@@ -5,11 +5,12 @@ import type { DbOrTx } from "@/server/db/client";
 import { clientLabel, listClients, toClientProfile } from "@/server/services/clients/clients";
 import { getBusinessProfile, getPreferences, toBusinessInput } from "@/server/services/workspace/settings";
 import type { Invoice, InvoiceLine } from "@/server/services/invoicing/invoices";
+import { unbilledTime, type UnbilledByClient } from "@/server/services/time/reports";
 import type { EditorClient, EditorState } from "./invoice-editor";
 
 /** Data the editor needs. `keepClientId` keeps a draft's client listed even if archived since. */
 export async function editorContext(db: DbOrTx, keepClientId?: string) {
-  const [all, business, prefs] = await Promise.all([listClients(db, { includeArchived: true }), getBusinessProfile(db), getPreferences(db)]);
+  const [all, business, prefs, unbilled] = await Promise.all([listClients(db, { includeArchived: true }), getBusinessProfile(db), getPreferences(db), unbilledTime(db)]);
   const clients = all.filter((c) => !c.archivedAt || c.id === keepClientId);
   return {
     clients: clients.map<EditorClient>((c) => ({
@@ -23,11 +24,17 @@ export async function editorContext(db: DbOrTx, keepClientId?: string) {
       vatRate: dec(c.vatRate).toFixed(),
       paymentTermsDays: c.paymentTermsDays,
       defaultDescription: c.defaultDescription,
+      timesheetAnnex: c.timesheetAnnex,
+      unbilled: pickUnbilled(unbilled.find((u) => u.clientId === c.id)),
     })),
     business: business ? toBusinessInput(business) : null,
     mentions: prefs.legalMentions,
     today: todayIn(prefs.timezone),
   };
+}
+
+function pickUnbilled(u: UnbilledByClient | undefined) {
+  return u ? { hours: u.hours, from: u.from, to: u.to } : null;
 }
 
 let k = 0;
@@ -47,6 +54,7 @@ export function stateFromInvoice(inv: Invoice, lines: InvoiceLine[]): EditorStat
     paymentTermsDays: inv.paymentTermsDays,
     paymentTerms: inv.paymentTerms ?? "",
     notes: inv.notes ?? "",
+    includeTimesheet: inv.includeTimesheet,
     lines: lines.map((l) => ({
       key: `s${++k}`,
       description: l.description,
@@ -79,6 +87,7 @@ export function stateFromDefaults(d: {
     reference: "",
     paymentTerms: "",
     notes: "",
+    includeTimesheet: false,
     lines: d.lines.map((l) => ({ ...l, key: `s${++k}`, workOrder: "", tasks: "" })),
   };
 }
